@@ -1439,6 +1439,69 @@ def test_query_context_modified_control_specific_column_params(
     assert not query_context_modified(query_context)
 
 
+def test_query_context_modified_scalar_column_control(
+    mocker: MockerFixture,
+) -> None:
+    """
+    A chart storing a single-value control as a bare string (``heatmap_v2``
+    stores "Group by" as a scalar) must not have that value iterated character
+    by character; replaying it is not tampering.
+    """
+    query_context = mocker.MagicMock()
+    query_context.slice_.id = 42
+    query_context.slice_.query_context = None
+    query_context.slice_.params_dict = {
+        "groupby": "division",
+        "all_columns_x": "state",
+        "metric": "count",
+    }
+
+    query_context.form_data = {
+        "slice_id": 42,
+        "groupby": "division",
+        "metric": "count",
+    }
+    query = QueryObject(columns=["division"], metrics=["count"])
+    query.groupby = "division"  # type: ignore[attr-defined]
+    query_context.queries = [query]
+    assert not query_context_modified(query_context)
+
+
+def test_query_context_modified_scalar_column_control_tampered(
+    mocker: MockerFixture,
+) -> None:
+    """
+    A scalar column control that is not stored on the chart is still rejected.
+    """
+    query_context = mocker.MagicMock()
+    query_context.slice_.id = 42
+    query_context.slice_.query_context = None
+    query_context.slice_.params_dict = {"groupby": "division"}
+
+    query_context.form_data = {"slice_id": 42, "groupby": "salary"}
+    query_context.queries = [QueryObject(columns=["salary"])]
+    assert query_context_modified(query_context)
+
+
+def test_query_context_modified_scalar_column_in_stored_query_context(
+    mocker: MockerFixture,
+) -> None:
+    """
+    A scalar column stored in the chart's saved query context is a valid value
+    for the guest to request.
+    """
+    query_context = mocker.MagicMock()
+    query_context.slice_.id = 42
+    query_context.slice_.params_dict = {}
+    query_context.slice_.query_context = json.dumps(
+        {"queries": [{"columns": "division"}]}
+    )
+
+    query_context.form_data = {"slice_id": 42}
+    query_context.queries = [QueryObject(columns=["division"])]
+    assert not query_context_modified(query_context)
+
+
 def test_query_context_modified_novel_values_still_tampered(
     mocker: MockerFixture,
 ) -> None:
