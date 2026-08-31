@@ -95,6 +95,48 @@ test('virtualized table cells keep the DOM hooks other code (cypress, downloadAs
   });
 });
 
+test('header table is sized to the columns so its cells line up with the body', async () => {
+  const { container } = render(
+    <Table
+      columns={testColumns}
+      data={testData}
+      virtualize
+      height={200}
+      usePagination={false}
+    />,
+  );
+
+  await waitFor(() => {
+    const headerTable = container.querySelector<HTMLTableElement>(
+      '.ant-table-header table',
+    );
+    expect(headerTable).toHaveStyle({ width: '300px' });
+  });
+});
+
+test('header labels clipped by the ellipsis are exposed as a tooltip', async () => {
+  render(
+    <Table
+      columns={testColumns}
+      data={testData}
+      virtualize
+      height={200}
+      usePagination={false}
+    />,
+  );
+
+  await waitFor(() =>
+    testColumns.forEach(column =>
+      expect(
+        screen
+          .getAllByText(column.title as string)
+          .find(el => el.closest('th'))
+          ?.closest('th'),
+      ).toHaveAttribute('title', column.title as string),
+    ),
+  );
+});
+
 test('cell render functions receive their row data via cellProps rather than a stale closure', async () => {
   const columnsWithRender: ColumnsType<BasicData> = [
     {

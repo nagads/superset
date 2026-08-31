@@ -24,14 +24,19 @@ import {
 } from 'antd/es/table';
 import classNames from 'classnames';
 import { useResizeDetector } from 'react-resize-detector';
-import { useRef, useState, useCallback, type UIEvent } from 'react';
+import { useRef, useState, useCallback, useEffect, type UIEvent } from 'react';
 import {
   Grid,
   type CellComponentProps,
   type GridImperativeAPI,
 } from 'react-window';
 import { safeHtmlSpan } from '@superset-ui/core';
-import { useTheme, styled, SupersetTheme } from '@apache-superset/core/theme';
+import {
+  useTheme,
+  styled,
+  css,
+  SupersetTheme,
+} from '@apache-superset/core/theme';
 
 import { TableSize, ETableAction } from './index';
 
@@ -146,6 +151,16 @@ const VirtualTable = <RecordType extends object>(
   }, []);
   const { ref } = useResizeDetector({ onResize });
   const theme = useTheme();
+  const gridRef = useRef<GridImperativeAPI>(null);
+  const [scrollbarWidth, setScrollbarWidth] = useState(0);
+
+  /*
+   * The body is rendered by the grid, so the space taken by its vertical scrollbar has
+   * to be excluded from the width available to the columns. Otherwise the columns are
+   * sized against the full table width, the body becomes wider than its viewport and
+   * the cells drift out of alignment with the header rendered by antd.
+   */
+  const viewportWidth = Math.max(tableWidth - scrollbarWidth, 0);
 
   // If a column definition has no width, react-window will use this as the default column width
   const DEFAULT_COL_WIDTH = theme?.sizeUnit * 37 || 150;
@@ -159,7 +174,7 @@ const VirtualTable = <RecordType extends object>(
 
   let totalWidth = 0;
   const defaultWidth = Math.max(
-    Math.floor((tableWidth - staticColWidthTotal) / widthColumnCount),
+    Math.floor((viewportWidth - staticColWidthTotal) / widthColumnCount),
     50,
   );
 
@@ -169,6 +184,10 @@ const VirtualTable = <RecordType extends object>(
       if (!column.width) {
         modifiedColumn.width = defaultWidth;
       }
+      if (modifiedColumn.ellipsis === undefined) {
+        // Header labels are clipped with an ellipsis, so expose the full label as a tooltip
+        modifiedColumn.ellipsis = { showTitle: true };
+      }
       totalWidth += modifiedColumn.width as number;
       return modifiedColumn;
     }) ?? [];
@@ -177,13 +196,13 @@ const VirtualTable = <RecordType extends object>(
    * There are cases where a user could set the width of each column and the total width is less than width of
    * the table.  In this case we will stretch the last column to use the extra space
    */
-  if (totalWidth < tableWidth) {
+  if (mergedColumns.length > 0 && totalWidth < viewportWidth) {
     const lastColumn = mergedColumns[mergedColumns.length - 1];
-    lastColumn.width =
-      (lastColumn.width as number) + Math.floor(tableWidth - totalWidth);
+    const extraWidth = Math.floor(viewportWidth - totalWidth);
+    lastColumn.width = (lastColumn.width as number) + extraWidth;
+    totalWidth += extraWidth;
   }
 
-  const gridRef = useRef<GridImperativeAPI>(null);
   const [connectObject] = useState<any>(() => {
     const obj = {};
     Object.defineProperty(obj, 'scrollLeft', {
@@ -198,6 +217,14 @@ const VirtualTable = <RecordType extends object>(
 
     return obj;
   });
+
+  useEffect(() => {
+    const element = gridRef.current?.element;
+    if (element) {
+      const width = element.offsetWidth - element.clientWidth;
+      setScrollbarWidth(current => (current === width ? current : width));
+    }
+  }, [tableWidth, totalWidth, height, props.dataSource]);
 
   // No manual cache-reset is needed here (react-window v2 has no
   // `resetAfterIndices`-style API): `columnWidth` below is a fresh inline
@@ -279,7 +306,19 @@ const VirtualTable = <RecordType extends object>(
   };
 
   return (
-    <div ref={ref}>
+    <div
+      ref={ref}
+      /*
+       * The header scrolls horizontally in sync with the body, so it must have the same
+       * visible width - the space taken by the body's vertical scrollbar excluded -
+       * otherwise the two run out of sync while scrolling
+       */
+      css={css`
+        .ant-table-header {
+          margin-right: ${scrollbarWidth}px;
+        }
+      `}
+    >
       <StyledTable
         {...props}
         sticky={false}
@@ -288,7 +327,12 @@ const VirtualTable = <RecordType extends object>(
           body: renderVirtualList,
         }}
         pagination={pagination ? modifiedPagination : false}
-        scroll={scroll}
+        /*
+         * The header table has to span exactly the width of the virtualized body,
+         * otherwise its cells get stretched or shrunk to fit a different width and stop
+         * lining up with the cells below them
+         */
+        scroll={{ ...scroll, x: totalWidth || scroll?.x }}
         columns={mergedColumns}
       />
     </div>
