@@ -20,6 +20,7 @@ import {
   ChartProps,
   ChartPropsConfig,
   getNumberFormatter,
+  NULL_STRING,
   SqlaFormData,
 } from '@superset-ui/core';
 import { supersetTheme } from '@apache-superset/core/theme';
@@ -75,6 +76,8 @@ const queriesData = [
     ],
   },
 ];
+
+const dollarFormatter = getNumberFormatter('$,.2f');
 
 const chartConfig: ChartPropsConfig = {
   formData: defaultFormData,
@@ -319,5 +322,45 @@ describe('legend sorting', () => {
       'Amica Models & Co.',
       'Alpha Cognac',
     ]);
+  });
+});
+
+describe('NULL dimensions', () => {
+  test('labels a NULL entity series with NULL_STRING', () => {
+    const chartProps = new ChartProps({
+      ...chartConfig,
+      queriesData: [
+        {
+          data: [
+            {
+              customer_name: null,
+              count: 10,
+              'SUM(price_each)': 20,
+              'SUM(sales)': 30,
+            },
+          ],
+        },
+      ],
+    });
+    const result = transformProps(chartProps as EchartsBubbleChartProps);
+
+    expect((result.echartOptions.legend as any).data).toEqual([NULL_STRING]);
+    expect(result.echartOptions.series).toEqual(
+      expect.arrayContaining([expect.objectContaining({ name: NULL_STRING })]),
+    );
+  });
+
+  test('shows NULL_STRING in the tooltip title', () => {
+    const html = formatTooltip(
+      { data: [10000, 20000, 3, null, null] },
+      'x-axis-label',
+      'y-axis-label',
+      'size-label',
+      dollarFormatter,
+      dollarFormatter,
+      getNumberFormatter(',.1%'),
+    );
+    // the title is escaped so `<NULL>` renders instead of being stripped as a tag
+    expect(html).toContain('&lt;NULL&gt;');
   });
 });

@@ -139,7 +139,7 @@ test('should sanitize HTML input', () => {
   const expectedHtml = removeWhitespaces(
     sanitizeHtml(`
     <div>
-        <span ${TITLE_STYLE}>Titlealert("message");</span>
+        <span ${TITLE_STYLE}>Title&lt;script&gt;alert("message");&lt;/script&gt;</span>
         <table>
             <tr ${TR_STYLE}>
                 <td ${TD_TEXT_STYLE}><b>B message</b></td>

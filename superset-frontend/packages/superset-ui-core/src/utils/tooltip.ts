@@ -17,7 +17,7 @@
  * under the License.
  */
 import { t } from '@apache-superset/core/translation';
-import { sanitizeHtml } from './html';
+import { escapeHtml, sanitizeHtml } from './html';
 
 export type TooltipTruncationMode = 'off' | 'end' | 'start' | 'middle';
 
@@ -83,7 +83,7 @@ export function tooltipHtml(
 ) {
   const truncationStyle = getTruncationStyle(truncation);
   const titleRow = title
-    ? `<span style="font-weight: 700;${truncationStyle}">${title}</span>`
+    ? `<span style="font-weight: 700;${truncationStyle}">${escapeHtml(title)}</span>`
     : '';
   return sanitizeHtml(`
     <div>

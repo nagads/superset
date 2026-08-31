@@ -16,7 +16,7 @@
  * specific language governing permissions and limitations
  * under the License.
  */
-import { DTTM_ALIAS } from '@superset-ui/core';
+import { DTTM_ALIAS, isNullValue, NULL_STRING } from '@superset-ui/core';
 
 export interface PartitionNode {
   name: unknown;
@@ -35,6 +35,11 @@ interface Options {
   minPeriods?: number;
   contribution?: boolean;
 }
+
+/** display label for a group value, keeping non-NULL values untouched so
+ * timestamps can still be formatted downstream */
+const labelValue = (value: unknown): unknown =>
+  isNullValue(value) ? NULL_STRING : value;
 
 const numeric = (value: unknown): number | null =>
   typeof value === 'number' && !Number.isNaN(value) ? value : null;
@@ -87,11 +92,12 @@ function nestAggregates(
     const column = groups[level];
     return sortedUnique(rows.map(row => row[column])).map(value => {
       const subset = rows.filter(row => row[column] === value);
+      const label = labelValue(value);
       return {
         // deeper levels carry the dim path in the name, like the backend
-        name: level === 0 ? value : [...dims, value],
+        name: level === 0 ? label : [...dims, label],
         val: aggregate(subset, metric, op),
-        children: nest(metric, subset, level + 1, [...dims, value]),
+        children: nest(metric, subset, level + 1, [...dims, label]),
       };
     });
   };
@@ -151,10 +157,11 @@ function nestPointComparison(
       const sinceValue = sinceRows.length
         ? aggregate(sinceRows, metric, 'sum')
         : null;
+      const label = labelValue(value);
       return {
-        name: level === 0 ? value : [...dims, value],
+        name: level === 0 ? label : [...dims, label],
         val: groupedCompare(untilValue, sinceValue),
-        children: nest(metric, subset, level + 1, [...dims, value]),
+        children: nest(metric, subset, level + 1, [...dims, label]),
       };
     });
   };
@@ -334,7 +341,7 @@ function nestProcs(
       }
       const name = parts[parts.length - 1];
       children.push({
-        name,
+        name: labelValue(name),
         val: series.get(time) ?? null,
         children: nest(metric, level + 1, [...dims, name], time),
       });

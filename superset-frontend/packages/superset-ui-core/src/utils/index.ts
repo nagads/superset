@@ -31,6 +31,7 @@ export { handleKeyboardActivation } from './handleKeyboardActivation';
 export { lruCache } from './lruCache';
 export { getSelectedText } from './getSelectedText';
 export * from './featureFlags';
+export * from './nullValues';
 export * from './random';
 export * from './typedMemo';
 export * from './html';

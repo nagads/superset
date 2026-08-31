@@ -96,6 +96,17 @@ export function sanitizeHtml(htmlString: string) {
   return xssFilter.process(htmlString);
 }
 
+/**
+ * Escapes plain text so it renders verbatim once interpolated into markup,
+ * instead of being read - and stripped - as a tag, e.g. `<NULL>`.
+ */
+export function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
 const KNOWN_HTML_TAGS = new Set([
   'div',
   'span',

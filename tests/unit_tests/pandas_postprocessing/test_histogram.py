@@ -232,3 +232,17 @@ def test_histogram_rejects_bool_bins():
     for bad_bins in (True, False):
         with pytest.raises(InvalidPostProcessingError):
             histogram(data, "a", [], bad_bins)
+
+
+def test_histogram_keeps_null_groups():
+    """NULL dimension values form their own group instead of being dropped,
+    so charts can render them (see issue #4)."""
+    data_with_null_group = DataFrame(
+        {
+            "group": ["A", "A", None, None, "A", "A", None, None, "A", "A"],
+            "a": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+        }
+    )
+    result = histogram(data_with_null_group, "a", ["group"], bins)
+    assert result.shape == (2, bins + 1)
+    assert result["group"].isna().sum() == 1

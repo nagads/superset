@@ -17,7 +17,7 @@
  * under the License.
  */
 import { t } from '@apache-superset/core/translation';
-import { NumberFormatter } from '@superset-ui/core';
+import { escapeHtml, NumberFormatter } from '@superset-ui/core';
 import { sanitizeHtml } from '../utils/series';
 
 /*
@@ -93,8 +93,8 @@ export const renderNormalizedTooltip = (
     .map(
       ({ metric, value }) => `
         <div style="display:flex;">
-          <div>${colorDot}${sanitizeHtml(metric)}:</div>
-          <div style="font-weight:bold;margin-left:auto;">${sanitizeHtml(
+          <div>${colorDot}${escapeHtml(metric)}:</div>
+          <div style="font-weight:bold;margin-left:auto;">${escapeHtml(
             String(value),
           )}</div>
         </div>
@@ -103,7 +103,7 @@ export const renderNormalizedTooltip = (
     .join('');
 
   return `
-    <div style="font-weight:bold;margin-bottom:5px;">${sanitizeHtml(
+    <div style="font-weight:bold;margin-bottom:5px;">${escapeHtml(
       seriesName,
     )}</div>
     ${tooltipRows}

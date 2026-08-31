@@ -27,6 +27,7 @@ import {
   getNumberFormatter,
   getTimeFormatter,
   CategoricalColorNamespace,
+  escapeHtml,
   sanitizeHtml,
 } from '@superset-ui/core';
 
@@ -324,7 +325,7 @@ function Icicle(element: HTMLElement, props: IcicleProps): void {
             '></div>' +
             '</td>' +
             `<td>${getCategory(n.depth)}</td>` +
-            `<td>${n.name}</td>` +
+            `<td>${escapeHtml(n.name)}</td>` +
             `<td>${n.disp}</td>` +
             '</tr>';
         });
@@ -339,7 +340,7 @@ function Icicle(element: HTMLElement, props: IcicleProps): void {
           `<div style='border: thin solid grey; background-color: ${d.color};'` +
           '></div>' +
           '</td>' +
-          `<td>${d.name}</td>` +
+          `<td>${escapeHtml(d.name)}</td>` +
           `<td>${d.disp}</td>` +
           '</tr>';
       }

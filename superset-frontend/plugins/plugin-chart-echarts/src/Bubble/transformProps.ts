@@ -23,6 +23,7 @@ import {
   CategoricalColorNamespace,
   getNumberFormatter,
   AxisType,
+  formatNullValue,
   getColumnLabel,
   getMetricLabel,
   NumberFormatter,
@@ -38,7 +39,6 @@ import { parseAxisBound } from '../utils/controls';
 import { getDefaultTooltip } from '../utils/tooltip';
 import { getPadding } from '../Timeseries/transformers';
 import { convertInteger } from '../utils/convertInteger';
-import { NULL_STRING } from '../constants';
 
 const isIterable = (obj: any): obj is Iterable<any> =>
   obj != null && typeof obj[Symbol.iterator] === 'function';
@@ -82,9 +82,11 @@ export function formatTooltip(
   yAxisFormatter: NumberFormatter,
   tooltipSizeFormatter: NumberFormatter,
 ) {
-  const title = params.data[4]
-    ? `${params.data[4]} (${params.data[3]})`
-    : params.data[3];
+  const entity = formatNullValue(params.data[3]);
+  const title =
+    params.data[4] != null
+      ? `${formatNullValue(params.data[4])} (${entity})`
+      : entity;
 
   return tooltipHtml(
     [
@@ -150,7 +152,7 @@ export default function transformProps(chartProps: EchartsBubbleChartProps) {
 
   data.forEach(datum => {
     const dataName = seriesLabel ? datum[seriesLabel] : datum[entityLabel];
-    const name = dataName ? String(dataName) : NULL_STRING;
+    const name = formatNullValue(dataName);
     const bubbleSeriesValue = seriesLabel ? datum[seriesLabel] : null;
 
     series.push({
