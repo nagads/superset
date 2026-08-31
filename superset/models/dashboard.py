@@ -379,7 +379,8 @@ class Dashboard(CoreDashboard, SoftDeleteMixin, AuditMixinNullable, ImportExport
 
     @property
     def tabs(self) -> dict[str, Any]:
-        if self.position == {}:
+        root = self.position.get("ROOT_ID")
+        if root is None:
             return {}
 
         def get_node(node_id: str) -> Optional[dict[str, Any]]:
@@ -400,10 +401,7 @@ class Dashboard(CoreDashboard, SoftDeleteMixin, AuditMixinNullable, ImportExport
 
             new_children: list[dict[str, Any]] = []
             # new children to overwrite parent's children
-            for child_id in node.get("children", []):
-                child = get_node(child_id)
-                if child is None:
-                    continue
+            for child in filter(None, map(get_node, node.get("children", []))):
                 if node["type"] == "TABS":
                     # if TABS add create a new list and append children to it
                     # new_children.append(child)
@@ -418,10 +416,6 @@ class Dashboard(CoreDashboard, SoftDeleteMixin, AuditMixinNullable, ImportExport
                 node["title"] = node.get("meta", {}).get("text", "")
                 node["value"] = node["id"]
                 all_tabs[node["id"]] = node["title"]
-
-        root = get_node("ROOT_ID")
-        if root is None:
-            return {"all_tabs": {}, "tab_tree": []}
 
         tab_tree: list[dict[str, Any]] = []
         all_tabs: dict[str, str] = {}

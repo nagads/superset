@@ -174,8 +174,8 @@ def test_tabs_defaults_title_for_tab_without_meta() -> None:
 
 
 def test_tabs_without_root_id() -> None:
-    """A non-empty layout with no ``ROOT_ID`` yields an empty tab tree."""
+    """A non-empty layout with no ``ROOT_ID`` yields no tabs."""
     dash = Dashboard()
     dash.position_json = json.dumps({"foo": 1})
 
-    assert dash.tabs == {"all_tabs": {}, "tab_tree": []}
+    assert dash.tabs == {}
