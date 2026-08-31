@@ -177,10 +177,11 @@ const VirtualTable = <RecordType extends object>(
    * There are cases where a user could set the width of each column and the total width is less than width of
    * the table.  In this case we will stretch the last column to use the extra space
    */
-  if (totalWidth < tableWidth) {
+  if (mergedColumns.length && totalWidth < tableWidth) {
     const lastColumn = mergedColumns[mergedColumns.length - 1];
-    lastColumn.width =
-      (lastColumn.width as number) + Math.floor(tableWidth - totalWidth);
+    const extraWidth = Math.floor(tableWidth - totalWidth);
+    lastColumn.width = (lastColumn.width as number) + extraWidth;
+    totalWidth += extraWidth;
   }
 
   const gridRef = useRef<GridImperativeAPI>(null);
@@ -278,6 +279,14 @@ const VirtualTable = <RecordType extends object>(
     onChange: onPageChange,
   };
 
+  /*
+   * `scroll.x` drives the width of the header table that antd renders separately
+   * from the virtualized body. Any other value lets antd's fixed table layout
+   * size the header cells independently of the Grid cells, which knocks the
+   * header out of alignment with the body.
+   */
+  const mergedScroll = { ...scroll, x: totalWidth };
+
   return (
     <div ref={ref}>
       <StyledTable
@@ -288,7 +297,7 @@ const VirtualTable = <RecordType extends object>(
           body: renderVirtualList,
         }}
         pagination={pagination ? modifiedPagination : false}
-        scroll={scroll}
+        scroll={mergedScroll}
         columns={mergedColumns}
       />
     </div>
