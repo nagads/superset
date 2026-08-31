@@ -92,6 +92,7 @@ function DashboardTable({
   const [activeTab, setActiveTab] = useState(defaultTab);
   const [preparingExport, setPreparingExport] = useState<boolean>(false);
   const [loaded, setLoaded] = useState<boolean>(false);
+  const [creatingDashboard, setCreatingDashboard] = useState<boolean>(false);
   const [dashboardToDelete, setDashboardToDelete] = useState<Dashboard | null>(
     null,
   );
@@ -202,7 +203,12 @@ function DashboardTable({
             ),
             name: t('Dashboard'),
             buttonStyle: 'secondary',
+            loading: creatingDashboard,
             onClick: () => {
+              // `/dashboard/new/` creates the dashboard server-side before
+              // redirecting to the editor, so the pending state stays on until
+              // the page unloads.
+              setCreatingDashboard(true);
               navigateTo('/dashboard/new/', { assign: true });
             },
           },

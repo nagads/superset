@@ -395,3 +395,27 @@ test('opens delete confirmation from list view trash icon', async () => {
     ).not.toBeInTheDocument();
   });
 });
+
+test('shows a loading state on the create dashboard button', async () => {
+  const assignMock = jest.fn();
+  const locationSpy = jest.spyOn(window, 'location', 'get').mockReturnValue({
+    ...window.location,
+    assign: assignMock,
+  } as Location);
+
+  renderDashboardList(mockUser);
+
+  const createButton = await screen.findByRole('button', {
+    name: /dashboard$/i,
+  });
+  expect(createButton).not.toHaveClass('ant-btn-loading');
+
+  await userEvent.click(createButton);
+
+  expect(assignMock).toHaveBeenCalledWith('/dashboard/new/');
+  await waitFor(() => {
+    expect(createButton).toHaveClass('ant-btn-loading');
+  });
+
+  locationSpy.mockRestore();
+});

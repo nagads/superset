@@ -249,8 +249,10 @@ test('handles create dashboard button click', async () => {
   );
 
   const createButton = screen.getByRole('button', { name: /dashboard$/i });
+  expect(createButton).not.toHaveClass('ant-btn-loading');
   await userEvent.click(createButton);
   expect(assignMock).toHaveBeenCalledWith('/dashboard/new/');
+  expect(createButton).toHaveClass('ant-btn-loading');
   locationSpy.mockRestore();
 });
 
