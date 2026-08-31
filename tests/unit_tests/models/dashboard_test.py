@@ -20,6 +20,7 @@ from unittest.mock import patch, PropertyMock
 from flask import current_app
 
 from superset.models.dashboard import Dashboard
+from superset.utils import json
 
 
 def test_dashboard_link_escapes_slug(app_context: None) -> None:
@@ -127,3 +128,54 @@ def test_thumbnail_url_works_outside_request_context(app_context: None) -> None:
         url = dash.thumbnail_url
 
     assert url == "/api/v1/dashboard/7/thumbnail/abc123/"
+
+
+def test_tabs_skips_unresolvable_children() -> None:
+    """A ``children`` entry naming a node the layout never defines must be
+    skipped rather than raising, so a dashboard holding an inconsistent
+    layout stays readable and writable."""
+    dash = Dashboard()
+    dash.position_json = json.dumps(
+        {
+            "DASHBOARD_VERSION_KEY": "v2",
+            "ROOT_ID": {"type": "ROOT", "id": "ROOT_ID", "children": ["GRID_ID"]},
+            "GRID_ID": {"type": "GRID", "id": "GRID_ID", "children": ["TABS-1"]},
+            "TABS-1": {
+                "type": "TABS",
+                "id": "TABS-1",
+                "children": ["TAB-1", "TAB-2"],
+                "meta": {},
+            },
+            "TAB-1": {
+                "type": "TAB",
+                "id": "TAB-1",
+                "children": [],
+                "meta": {"text": "First"},
+            },
+        }
+    )
+
+    assert dash.tabs["all_tabs"] == {"TAB-1": "First"}
+
+
+def test_tabs_defaults_title_for_tab_without_meta() -> None:
+    """A ``TAB`` node with no ``meta.text`` gets an empty title."""
+    dash = Dashboard()
+    dash.position_json = json.dumps(
+        {
+            "ROOT_ID": {"type": "ROOT", "id": "ROOT_ID", "children": ["GRID_ID"]},
+            "GRID_ID": {"type": "GRID", "id": "GRID_ID", "children": ["TABS-1"]},
+            "TABS-1": {"type": "TABS", "id": "TABS-1", "children": ["TAB-1"]},
+            "TAB-1": {"type": "TAB", "id": "TAB-1", "children": []},
+        }
+    )
+
+    assert dash.tabs["all_tabs"] == {"TAB-1": ""}
+
+
+def test_tabs_without_root_id() -> None:
+    """A non-empty layout with no ``ROOT_ID`` yields an empty tab tree."""
+    dash = Dashboard()
+    dash.position_json = json.dumps({"foo": 1})
+
+    assert dash.tabs == {"all_tabs": {}, "tab_tree": []}

@@ -19,7 +19,7 @@ from __future__ import annotations
 import logging
 import uuid
 from collections import defaultdict, deque
-from typing import Any, Callable
+from typing import Any, Callable, Optional
 
 import sqlalchemy as sqla
 from flask import current_app as app, has_request_context, url_for
@@ -382,11 +382,14 @@ class Dashboard(CoreDashboard, SoftDeleteMixin, AuditMixinNullable, ImportExport
         if self.position == {}:
             return {}
 
-        def get_node(node_id: str) -> dict[str, Any]:
+        def get_node(node_id: str) -> Optional[dict[str, Any]]:
             """
             Helper function for getting a node from the position_data
+
+            Returns ``None`` when the layout does not define ``node_id``, as
+            stored layouts are not guaranteed to be internally consistent.
             """
-            return self.position[node_id]
+            return self.position.get(node_id)
 
         def build_tab_tree(
             node: dict[str, Any], children: list[dict[str, Any]]
@@ -399,6 +402,8 @@ class Dashboard(CoreDashboard, SoftDeleteMixin, AuditMixinNullable, ImportExport
             # new children to overwrite parent's children
             for child_id in node.get("children", []):
                 child = get_node(child_id)
+                if child is None:
+                    continue
                 if node["type"] == "TABS":
                     # if TABS add create a new list and append children to it
                     # new_children.append(child)
@@ -410,11 +415,14 @@ class Dashboard(CoreDashboard, SoftDeleteMixin, AuditMixinNullable, ImportExport
                     queue.append((child, new_children))
             if node["type"] == "TAB":
                 node["children"] = new_children
-                node["title"] = node["meta"]["text"]
+                node["title"] = node.get("meta", {}).get("text", "")
                 node["value"] = node["id"]
                 all_tabs[node["id"]] = node["title"]
 
         root = get_node("ROOT_ID")
+        if root is None:
+            return {"all_tabs": {}, "tab_tree": []}
+
         tab_tree: list[dict[str, Any]] = []
         all_tabs: dict[str, str] = {}
         queue: deque[tuple[dict[str, Any], list[dict[str, Any]]]] = deque()
