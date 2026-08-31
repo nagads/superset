@@ -15,11 +15,13 @@
 # specific language governing permissions and limitations
 # under the License.
 
+from typing import Any
 from unittest.mock import patch, PropertyMock
 
 from flask import current_app
 
 from superset.models.dashboard import Dashboard
+from superset.utils import json
 
 
 def test_dashboard_link_escapes_slug(app_context: None) -> None:
@@ -127,3 +129,76 @@ def test_thumbnail_url_works_outside_request_context(app_context: None) -> None:
         url = dash.thumbnail_url
 
     assert url == "/api/v1/dashboard/7/thumbnail/abc123/"
+
+
+def _position(*nodes: dict[str, Any]) -> str:
+    layout: dict[str, Any] = {
+        "DASHBOARD_VERSION_KEY": "v2",
+        "ROOT_ID": {"type": "ROOT", "id": "ROOT_ID", "children": ["GRID_ID"]},
+        "GRID_ID": {
+            "type": "GRID",
+            "id": "GRID_ID",
+            "children": ["TABS-1"],
+            "parents": ["ROOT_ID"],
+        },
+    }
+    for node in nodes:
+        layout[node["id"]] = node
+    return json.dumps(layout)
+
+
+def test_tabs_skips_children_missing_from_the_layout() -> None:
+    """A ``children`` entry naming an undefined node is ignored.
+
+    Such a layout is accepted and stored by the REST API, so resolving it must
+    not raise -- otherwise every subsequent write to the dashboard fails.
+    """
+    dash = Dashboard()
+    dash.position_json = _position(
+        {
+            "type": "TABS",
+            "id": "TABS-1",
+            "children": ["TAB-1", "TAB-2"],
+            "parents": ["ROOT_ID", "GRID_ID"],
+            "meta": {},
+        },
+        {
+            "type": "TAB",
+            "id": "TAB-1",
+            "children": [],
+            "parents": ["ROOT_ID", "GRID_ID", "TABS-1"],
+            "meta": {"text": "First"},
+        },
+    )
+
+    assert dash.tabs["all_tabs"] == {"TAB-1": "First"}
+
+
+def test_tabs_defaults_the_title_of_a_tab_without_meta_text() -> None:
+    """A ``TAB`` without ``meta.text`` resolves to an empty title."""
+    dash = Dashboard()
+    dash.position_json = _position(
+        {
+            "type": "TABS",
+            "id": "TABS-1",
+            "children": ["TAB-1"],
+            "parents": ["ROOT_ID", "GRID_ID"],
+            "meta": {},
+        },
+        {
+            "type": "TAB",
+            "id": "TAB-1",
+            "children": [],
+            "parents": ["ROOT_ID", "GRID_ID", "TABS-1"],
+        },
+    )
+
+    assert dash.tabs["all_tabs"] == {"TAB-1": ""}
+
+
+def test_tabs_is_empty_for_a_layout_without_a_root() -> None:
+    """A non-empty layout with no ``ROOT_ID`` has no resolvable tabs."""
+    dash = Dashboard()
+    dash.position_json = json.dumps({"foo": 1})
+
+    assert dash.tabs == {}
