@@ -1439,6 +1439,73 @@ def test_query_context_modified_control_specific_column_params(
     assert not query_context_modified(query_context)
 
 
+def test_query_context_modified_scalar_column_control(
+    mocker: MockerFixture,
+) -> None:
+    """
+    A chart storing a single-value column control as a bare string (the
+    ``heatmap_v2`` "Group by") must compare as one value, not as its
+    characters.
+    """
+    query_context = mocker.MagicMock()
+    query_context.slice_.id = 42
+    query_context.slice_.query_context = None
+    query_context.slice_.params_dict = {
+        "groupby": "division",
+        "metric": "count",
+    }
+
+    query_context.form_data = {
+        "slice_id": 42,
+        "groupby": "division",
+        "metric": "count",
+    }
+    query_context.queries = [
+        QueryObject(columns=["division"], metrics=["count"]),
+    ]
+    assert not query_context_modified(query_context)
+
+    # the same holds when the query object itself carries the scalar
+    query_context.queries = [
+        SimpleNamespace(columns="division", groupby=None, metrics=["count"]),
+    ]
+    assert not query_context_modified(query_context)
+
+
+def test_query_context_modified_scalar_column_control_tampered(
+    mocker: MockerFixture,
+) -> None:
+    """
+    Wrapping a scalar column control does not authorize other columns: a scalar
+    the chart does not store is still tampering.
+    """
+    query_context = mocker.MagicMock()
+    query_context.slice_.id = 42
+    query_context.slice_.query_context = None
+    query_context.slice_.params_dict = {
+        "groupby": "division",
+        "metric": "count",
+    }
+
+    query_context.form_data = {
+        "slice_id": 42,
+        "groupby": "ssn",
+        "metric": "count",
+    }
+    query_context.queries = [QueryObject(columns=["division"], metrics=["count"])]
+    assert query_context_modified(query_context)
+
+    query_context.form_data = {
+        "slice_id": 42,
+        "groupby": "division",
+        "metric": "count",
+    }
+    query_context.queries = [
+        SimpleNamespace(columns="ssn", groupby=None, metrics=["count"]),
+    ]
+    assert query_context_modified(query_context)
+
+
 def test_query_context_modified_novel_values_still_tampered(
     mocker: MockerFixture,
 ) -> None:

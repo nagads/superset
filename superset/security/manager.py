@@ -691,6 +691,22 @@ def _strip_overridable_keys(value: Any) -> Any:
     return value
 
 
+def _ensure_list(value: Any) -> list[Any]:
+    """
+    Normalize a payload/params value into the list of values it stands for.
+
+    Not every control stores a single value as a one-item list: ``heatmap_v2``
+    stores its group-by column as a bare string, for instance. Iterating such a
+    value directly would walk its characters and compare those, so scalars are
+    wrapped instead. Empty values contribute nothing.
+    """
+    if value is None or value == "":
+        return []
+    if isinstance(value, (list, tuple)):
+        return list(value)
+    return [value]
+
+
 def freeze_value(value: Any) -> str:
     """
     Used to compare column and metric sets.
@@ -847,10 +863,10 @@ def _native_filter_query_modified(
     # Columns, group-by, and series columns may only reference target column(s);
     # adhoc (free-form SQL) columns cannot be validated, so reject them.
     for key in ("columns", "groupby", "series_columns"):
-        for col in getattr(query, key, None) or []:
+        for col in _ensure_list(getattr(query, key, None)):
             if not isinstance(col, str) or col not in allowed_columns:
                 return True
-    for metric in getattr(query, "metrics", None) or []:
+    for metric in _ensure_list(getattr(query, "metrics", None)):
         if not _native_filter_term_allowed(metric, allowed_columns, allowed_metrics):
             return True
     # A series-limit metric ranks the top-N groups in the inner query, so it is
@@ -1521,9 +1537,10 @@ def _stored_param_values(params: dict[str, Any], keys: tuple[str, ...]) -> set[s
         value = params.get(key)
         if value is None or value == "":
             continue
-        items = value if isinstance(value, (list, tuple)) else [value]
         values.update(
-            freeze_value(item) for item in items if item is not None and item != ""
+            freeze_value(item)
+            for item in _ensure_list(value)
+            if item is not None and item != ""
         )
     return values
 
@@ -1557,7 +1574,7 @@ def _columns_metrics_modified(
         # ``_payload_value_identity``); metrics compare by exact frozen value.
         requested_values = {
             _payload_value_identity(value, is_metric=is_metric)
-            for value in form_data.get(key) or []
+            for value in _ensure_list(form_data.get(key))
         }
         # Stored params are read across every control name that can hold a
         # metric or column for some chart type: charts whose query is built
@@ -1576,14 +1593,14 @@ def _columns_metrics_modified(
         queries_values = {
             _payload_value_identity(value, is_metric=is_metric)
             for query in query_context.queries
-            for value in getattr(query, key, []) or []
+            for value in _ensure_list(getattr(query, key, None))
         }
         if stored_query_context:
             for query in stored_query_context.get("queries") or []:
                 for equiv_key in equivalent:
                     stored_values.update(
                         _payload_value_identity(value, is_metric=is_metric)
-                        for value in query.get(equiv_key) or []
+                        for value in _ensure_list(query.get(equiv_key))
                     )
 
         if not queries_values.issubset(stored_values):
