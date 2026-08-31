@@ -274,6 +274,21 @@ describe('Bubble formatTooltip', () => {
     expect(html).toContain('$25,000.00');
     expect(html).toContain('300.0%');
   });
+  test('Should keep NULL_STRING visible in the tooltip title', () => {
+    const params = {
+      data: [10000, 25000, 3, null, null],
+    };
+    const html = formatTooltip(
+      params,
+      'x-axis-label',
+      'y-axis-label',
+      'size-label',
+      dollerFormatter,
+      dollerFormatter,
+      percentFormatter,
+    );
+    expect(html).toContain('&lt;NULL&gt;');
+  });
 });
 
 describe('legend sorting', () => {

@@ -24,6 +24,7 @@ import d3 from 'd3';
 import PropTypes from 'prop-types';
 import { hierarchy, HierarchyNode } from 'd3-hierarchy';
 import {
+  escapeNullString,
   getNumberFormatter,
   getTimeFormatter,
   CategoricalColorNamespace,
@@ -324,7 +325,7 @@ function Icicle(element: HTMLElement, props: IcicleProps): void {
             '></div>' +
             '</td>' +
             `<td>${getCategory(n.depth)}</td>` +
-            `<td>${n.name}</td>` +
+            `<td>${escapeNullString(n.name)}</td>` +
             `<td>${n.disp}</td>` +
             '</tr>';
         });
@@ -339,7 +340,7 @@ function Icicle(element: HTMLElement, props: IcicleProps): void {
           `<div style='border: thin solid grey; background-color: ${d.color};'` +
           '></div>' +
           '</td>' +
-          `<td>${d.name}</td>` +
+          `<td>${escapeNullString(d.name)}</td>` +
           `<td>${d.disp}</td>` +
           '</tr>';
       }

@@ -18,6 +18,7 @@
  */
 import { t } from '@apache-superset/core/translation';
 import { sanitizeHtml } from './html';
+import { escapeNullString } from './nullValues';
 
 export type TooltipTruncationMode = 'off' | 'end' | 'start' | 'middle';
 
@@ -83,7 +84,9 @@ export function tooltipHtml(
 ) {
   const truncationStyle = getTruncationStyle(truncation);
   const titleRow = title
-    ? `<span style="font-weight: 700;${truncationStyle}">${title}</span>`
+    ? `<span style="font-weight: 700;${truncationStyle}">${escapeNullString(
+        title,
+      )}</span>`
     : '';
   return sanitizeHtml(`
     <div>
@@ -100,7 +103,7 @@ export function tooltipHtml(
                   padding-left: ${j === 0 ? 0 : 16}px;
                   ${truncationStyle}
                 `;
-                return `<td style="${cellStyle}">${cell}</td>`;
+                return `<td style="${cellStyle}">${escapeNullString(cell)}</td>`;
               });
               return `<tr style="${rowStyle}">${cells.join('')}</tr>`;
             })

@@ -16,6 +16,7 @@
  * specific language governing permissions and limitations
  * under the License.
  */
+import { NULL_STRING } from '@superset-ui/core';
 import transformData from '../src/transformData';
 
 const t1 = 1704067200000;
@@ -147,4 +148,21 @@ test('requires at least one groupby', () => {
   expect(() => transformData(records, { ...base, groupbyLabels: [] })).toThrow(
     'groupby',
   );
+});
+
+test('labels NULL dimension values with NULL_STRING', () => {
+  const data = transformData(
+    [
+      { __timestamp: t1, gender: null, state: 'CA', sum__num: 10 },
+      { __timestamp: t1, gender: 'boy', state: 'CA', sum__num: 20 },
+    ],
+    {
+      ...base,
+      timeSeriesOption: 'not_time',
+    },
+  );
+  expect(data[0].children.map(child => child.name)).toEqual([
+    'boy',
+    NULL_STRING,
+  ]);
 });

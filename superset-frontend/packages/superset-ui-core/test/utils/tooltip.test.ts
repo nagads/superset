@@ -17,6 +17,7 @@
  * under the License.
  */
 import {
+  NULL_STRING,
   sanitizeHtml,
   tooltipHtml,
   truncateLabel,
@@ -271,4 +272,9 @@ describe('tooltipHtml truncation modes', () => {
       );
     });
   });
+});
+
+test('keeps NULL_STRING visible in titles and cells', () => {
+  const html = tooltipHtml([['label', NULL_STRING]], NULL_STRING);
+  expect(html.match(/&lt;NULL&gt;/g)).toHaveLength(2);
 });

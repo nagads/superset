@@ -18,9 +18,11 @@
  */
 import {
   CategoricalColorNamespace,
+  formatNullValue,
   getMetricLabel,
   DataRecord,
   DataRecordValue,
+  NULL_STRING,
   tooltipHtml,
 } from '@superset-ui/core';
 import type { EChartsCoreOption } from 'echarts/core';
@@ -149,7 +151,7 @@ function getCategoryName(columnName: string, name?: DataRecordValue) {
     return `${columnName}: true`;
   }
   if (name == null) {
-    return 'N/A';
+    return NULL_STRING;
   }
   return String(name);
 }
@@ -249,8 +251,8 @@ export default function transformProps(
     if (!value) {
       return;
     }
-    const sourceName = link[source] as string;
-    const targetName = link[target] as string;
+    const sourceName = String(formatNullValue(link[source]));
+    const targetName = String(formatNullValue(link[target]));
     const sourceCategoryName = sourceCategory
       ? getCategoryName(sourceCategory, link[sourceCategory])
       : undefined;

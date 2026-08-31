@@ -19,6 +19,7 @@
 import {
   ChartProps,
   ensureIsArray,
+  formatNullValue,
   getColumnLabel,
   getMetricLabel,
 } from '@superset-ui/core';
@@ -54,7 +55,7 @@ function buildChordData(
     values.get(source)!.set(record[targetLabel], record[metricLabel]);
   });
   return {
-    nodes,
+    nodes: nodes.map(node => formatNullValue(node)),
     matrix: nodes.map(target =>
       nodes.map(source => values.get(source)?.get(target) ?? 0),
     ),

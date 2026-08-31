@@ -23,6 +23,7 @@ import {
   CategoricalColorNamespace,
   getNumberFormatter,
   AxisType,
+  formatNullValue,
   getColumnLabel,
   getMetricLabel,
   NumberFormatter,
@@ -82,9 +83,12 @@ export function formatTooltip(
   yAxisFormatter: NumberFormatter,
   tooltipSizeFormatter: NumberFormatter,
 ) {
-  const title = params.data[4]
-    ? `${params.data[4]} (${params.data[3]})`
-    : params.data[3];
+  const entity = formatNullValue(params.data[3]);
+  const seriesValue = params.data[4];
+  const title =
+    seriesValue === null || seriesValue === undefined
+      ? String(entity)
+      : `${seriesValue} (${entity})`;
 
   return tooltipHtml(
     [

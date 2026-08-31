@@ -16,7 +16,7 @@
  * specific language governing permissions and limitations
  * under the License.
  */
-import { DTTM_ALIAS } from '@superset-ui/core';
+import { DTTM_ALIAS, formatNullValue } from '@superset-ui/core';
 
 export interface PartitionNode {
   name: unknown;
@@ -87,11 +87,12 @@ function nestAggregates(
     const column = groups[level];
     return sortedUnique(rows.map(row => row[column])).map(value => {
       const subset = rows.filter(row => row[column] === value);
+      const label = formatNullValue(value);
       return {
         // deeper levels carry the dim path in the name, like the backend
-        name: level === 0 ? value : [...dims, value],
+        name: level === 0 ? label : [...dims, label],
         val: aggregate(subset, metric, op),
-        children: nest(metric, subset, level + 1, [...dims, value]),
+        children: nest(metric, subset, level + 1, [...dims, label]),
       };
     });
   };
@@ -151,10 +152,11 @@ function nestPointComparison(
       const sinceValue = sinceRows.length
         ? aggregate(sinceRows, metric, 'sum')
         : null;
+      const label = formatNullValue(value);
       return {
-        name: level === 0 ? value : [...dims, value],
+        name: level === 0 ? label : [...dims, label],
         val: groupedCompare(untilValue, sinceValue),
-        children: nest(metric, subset, level + 1, [...dims, value]),
+        children: nest(metric, subset, level + 1, [...dims, label]),
       };
     });
   };
@@ -334,8 +336,9 @@ function nestProcs(
       }
       const name = parts[parts.length - 1];
       children.push({
-        name,
+        name: formatNullValue(name),
         val: series.get(time) ?? null,
+        // matching against the pivoted keys needs the raw dimension value
         children: nest(metric, level + 1, [...dims, name], time),
       });
     });

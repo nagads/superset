@@ -16,7 +16,7 @@
  * specific language governing permissions and limitations
  * under the License.
  */
-import { ChartProps, SqlaFormData } from '@superset-ui/core';
+import { ChartProps, NULL_STRING, SqlaFormData } from '@superset-ui/core';
 import { supersetTheme } from '@apache-superset/core/theme';
 import transformProps from '../../src/Graph/transformProps';
 import { DEFAULT_GRAPH_SERIES_OPTION } from '../../src/Graph/constants';
@@ -351,4 +351,42 @@ describe('legend sorting', () => {
       'category_value_1',
     ]);
   });
+});
+
+test('labels NULL nodes and NULL categories with NULL_STRING', () => {
+  const chartProps = new ChartProps({
+    ...chartPropsConfig,
+    formData: { ...formData, sourceCategory: 'category_column' },
+    queriesData: [
+      {
+        colnames: [
+          'source_column',
+          'target_column',
+          'category_column',
+          'count',
+        ],
+        data: [
+          {
+            source_column: null,
+            target_column: 'target_value_1',
+            category_column: null,
+            count: 6,
+          },
+        ],
+      },
+    ],
+  });
+  const { echartOptions } = transformProps(
+    chartProps as EchartsGraphChartProps,
+  );
+  const { series, legend } = echartOptions as {
+    series: { data: { name: string; category?: string }[] }[];
+    legend: { data: string[] };
+  };
+  expect(series[0].data.map(node => node.name)).toEqual([
+    NULL_STRING,
+    'target_value_1',
+  ]);
+  expect(series[0].data[0].category).toEqual(NULL_STRING);
+  expect(legend.data).toContain(NULL_STRING);
 });

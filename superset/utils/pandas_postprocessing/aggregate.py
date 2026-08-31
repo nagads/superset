@@ -40,7 +40,8 @@ def aggregate(
     aggregates = aggregates or {}
     aggregate_funcs = _get_aggregate_funcs(df, aggregates)
     if groupby:
-        df_groupby = df.groupby(by=groupby)
+        # keep NULL dimensions as their own group so charts can render them
+        df_groupby = df.groupby(by=groupby, dropna=False)
     else:
         df_groupby = df.groupby(lambda _: True)
     return df_groupby.agg(**aggregate_funcs).reset_index(drop=not groupby)
