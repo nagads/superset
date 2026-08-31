@@ -73,7 +73,6 @@ import withToasts from 'src/components/MessageToasts/withToasts';
 import { Icons } from '@superset-ui/core/components/Icons';
 import PropertiesModal from 'src/dashboard/components/PropertiesModal';
 
-import Dashboard from 'src/dashboard/containers/Dashboard';
 import {
   Dashboard as CRUDDashboard,
   QueryObjectColumns,
@@ -225,6 +224,7 @@ function DashboardList(props: DashboardListProps) {
     useState<CRUDDashboard | null>(null);
 
   const [importingDashboard, showImportModal] = useState<boolean>(false);
+  const [creatingDashboard, setCreatingDashboard] = useState<boolean>(false);
   const [passwordFields, setPasswordFields] = useState<string[]>([]);
   const [preparingExport, setPreparingExport] = useState<boolean>(false);
   const [sshTunnelPasswordFields, setSSHTunnelPasswordFields] = useState<
@@ -854,7 +854,17 @@ function DashboardList(props: DashboardListProps) {
       icon: <Icons.PlusOutlined iconSize="m" />,
       name: t('Dashboard'),
       buttonStyle: 'primary',
+      'data-test': 'new-dashboard-button',
+      // Creating a dashboard is a full page navigation to a route that first
+      // persists the new dashboard, so the click can take a while to produce
+      // any visible change. The pending state gives immediate feedback and
+      // prevents extra clicks from creating extra empty dashboards.
+      loading: creatingDashboard,
       onClick: () => {
+        if (creatingDashboard) {
+          return;
+        }
+        setCreatingDashboard(true);
         navigateTo('/dashboard/new/', { assign: true });
       },
     });

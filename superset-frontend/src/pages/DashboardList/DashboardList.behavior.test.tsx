@@ -21,6 +21,7 @@ import { mockUserSubjectsBootstrapData } from 'spec/helpers/mockBootstrapData';
 import { fireEvent, screen, waitFor } from 'spec/helpers/testing-library';
 import userEvent from '@testing-library/user-event';
 import { isFeatureEnabled } from '@superset-ui/core';
+import { navigateTo } from 'src/utils/navigationUtils';
 import {
   API_ENDPOINTS,
   mockDashboards,
@@ -40,6 +41,11 @@ jest.mock('src/utils/export', () => ({
   default: jest.fn(),
 }));
 
+jest.mock('src/utils/navigationUtils', () => ({
+  ...jest.requireActual('src/utils/navigationUtils'),
+  navigateTo: jest.fn(),
+}));
+
 jest.mock('src/utils/getBootstrapData', () =>
   mockUserSubjectsBootstrapData([1]),
 );
@@ -47,6 +53,8 @@ jest.mock('src/utils/getBootstrapData', () =>
 const mockIsFeatureEnabled = isFeatureEnabled as jest.MockedFunction<
   typeof isFeatureEnabled
 >;
+
+const mockNavigateTo = navigateTo as jest.MockedFunction<typeof navigateTo>;
 
 const mockUser = {
   userId: 1,
@@ -71,6 +79,27 @@ beforeEach(() => {
 afterEach(() => {
   fetchMock.clearHistory().removeRoutes();
   mockIsFeatureEnabled.mockReset();
+  mockNavigateTo.mockReset();
+});
+
+test('+ Dashboard shows a pending state and navigates only once', async () => {
+  renderDashboardList(mockUser);
+
+  const createButton = await screen.findByTestId('new-dashboard-button');
+  expect(createButton).not.toHaveClass('ant-btn-loading');
+
+  fireEvent.click(createButton);
+
+  await waitFor(() => {
+    expect(createButton).toHaveClass('ant-btn-loading');
+  });
+
+  fireEvent.click(createButton);
+
+  expect(mockNavigateTo).toHaveBeenCalledTimes(1);
+  expect(mockNavigateTo).toHaveBeenCalledWith('/dashboard/new/', {
+    assign: true,
+  });
 });
 
 test('can favorite a dashboard', async () => {
