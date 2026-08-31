@@ -24,7 +24,7 @@ import {
 } from 'antd/es/table';
 import classNames from 'classnames';
 import { useResizeDetector } from 'react-resize-detector';
-import { useRef, useState, useCallback, type UIEvent } from 'react';
+import { useRef, useState, useCallback, useEffect, type UIEvent } from 'react';
 import {
   Grid,
   type CellComponentProps,
@@ -179,9 +179,21 @@ const VirtualTable = <RecordType extends object>(
    */
   if (totalWidth < tableWidth) {
     const lastColumn = mergedColumns[mergedColumns.length - 1];
-    lastColumn.width =
-      (lastColumn.width as number) + Math.floor(tableWidth - totalWidth);
+    const extraWidth = Math.floor(tableWidth - totalWidth);
+    lastColumn.width = (lastColumn.width as number) + extraWidth;
+    totalWidth += extraWidth;
   }
+
+  /*
+   * The header is rendered by antd as a regular table while the body is rendered by react-window
+   * using the merged column widths. Sizing the header table with the same total width keeps both
+   * in sync - otherwise a viewport based `scroll.x` makes the fixed layout header spread its
+   * columns over a different width than the body cells.
+   */
+  const mergedScroll = {
+    ...scroll,
+    x: totalWidth || scroll?.x,
+  };
 
   const gridRef = useRef<GridImperativeAPI>(null);
   const [connectObject] = useState<any>(() => {
@@ -198,6 +210,24 @@ const VirtualTable = <RecordType extends object>(
 
     return obj;
   });
+
+  const headerScrollRef = useRef<
+    ((info: { scrollLeft: number }) => void) | null
+  >(null);
+
+  /*
+   * The body owns the horizontal scroll position and antd only repositions the header when the
+   * body reports a scroll. Replaying the current position keeps them aligned when the layout
+   * changes without a scroll event, such as a resize or a page change.
+   */
+  const syncHeaderScroll = useCallback(() => {
+    const element = gridRef.current?.element;
+    if (element) {
+      headerScrollRef.current?.({ scrollLeft: element.scrollLeft });
+    }
+  }, []);
+
+  useEffect(syncHeaderScroll, [syncHeaderScroll, tableWidth, totalWidth]);
 
   // No manual cache-reset is needed here (react-window v2 has no
   // `resetAfterIndices`-style API): `columnWidth` below is a fresh inline
@@ -220,6 +250,7 @@ const VirtualTable = <RecordType extends object>(
     if (element) {
       element.scrollTop = 0;
     }
+    syncHeaderScroll();
 
     onChange?.(
       {
@@ -242,6 +273,7 @@ const VirtualTable = <RecordType extends object>(
   ) => {
     // eslint-disable-next-line no-param-reassign
     ref.current = connectObject;
+    headerScrollRef.current = onScroll;
     const cellSize = size === TableSize.Middle ? MIDDLE : SMALL;
     return (
       <Grid
@@ -288,7 +320,7 @@ const VirtualTable = <RecordType extends object>(
           body: renderVirtualList,
         }}
         pagination={pagination ? modifiedPagination : false}
-        scroll={scroll}
+        scroll={mergedScroll}
         columns={mergedColumns}
       />
     </div>
