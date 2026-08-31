@@ -24,7 +24,13 @@ import {
 } from 'antd/es/table';
 import classNames from 'classnames';
 import { useResizeDetector } from 'react-resize-detector';
-import { useRef, useState, useCallback, type UIEvent } from 'react';
+import {
+  useRef,
+  useState,
+  useCallback,
+  type HTMLAttributes,
+  type UIEvent,
+} from 'react';
 import {
   Grid,
   type CellComponentProps,
@@ -169,6 +175,12 @@ const VirtualTable = <RecordType extends object>(
       if (!column.width) {
         modifiedColumn.width = defaultWidth;
       }
+      // Headers are clipped with an ellipsis, so expose the full label as a
+      // native tooltip when it's plain text
+      if (typeof column.title === 'string' && !column.onHeaderCell) {
+        modifiedColumn.onHeaderCell = () =>
+          ({ title: column.title }) as HTMLAttributes<HTMLElement>;
+      }
       totalWidth += modifiedColumn.width as number;
       return modifiedColumn;
     }) ?? [];
@@ -273,6 +285,18 @@ const VirtualTable = <RecordType extends object>(
     );
   };
 
+  /*
+   * The header is a regular antd table while the body is a react-window grid.
+   * Keeping the header table's width equal to the grid's content width is what
+   * keeps both in sync: any other value (e.g. a viewport based `100vw`) makes
+   * the browser spread the leftover space across the header cells, offsetting
+   * them from the columns below and clipping their labels.
+   */
+  const mergedScroll = {
+    ...scroll,
+    x: totalWidth || scroll?.x,
+  };
+
   const modifiedPagination = {
     ...pagination,
     onChange: onPageChange,
@@ -288,7 +312,7 @@ const VirtualTable = <RecordType extends object>(
           body: renderVirtualList,
         }}
         pagination={pagination ? modifiedPagination : false}
-        scroll={scroll}
+        scroll={mergedScroll}
         columns={mergedColumns}
       />
     </div>

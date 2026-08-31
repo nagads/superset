@@ -447,7 +447,8 @@ export function Table<RecordType extends object>(
           {...sharedProps}
           scroll={{
             y: 300,
-            x: '100vw',
+            // The horizontal scroll width is derived from the column widths by
+            // VirtualTable so that the header stays aligned with the body
             // To avoid jest failure by scrollTo
             ...(process.env.WEBPACK_MODE === 'test' && {
               scrollToFirstRowOnChange: false,
