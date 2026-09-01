@@ -16,7 +16,7 @@
  * specific language governing permissions and limitations
  * under the License.
  */
-import { DTTM_ALIAS } from '@superset-ui/core';
+import { DTTM_ALIAS, formatNullValue } from '@superset-ui/core';
 
 export interface PartitionNode {
   name: unknown;
@@ -38,6 +38,9 @@ interface Options {
 
 const numeric = (value: unknown): number | null =>
   typeof value === 'number' && !Number.isNaN(value) ? value : null;
+
+/** the timestamp column keeps its raw value: it is formatted by the chart */
+const isTemporal = (column: string): boolean => column === DTTM_ALIAS;
 
 const sortedUnique = (values: unknown[]): unknown[] =>
   Array.from(new Set(values)).sort((a, b) => {
@@ -87,11 +90,14 @@ function nestAggregates(
     const column = groups[level];
     return sortedUnique(rows.map(row => row[column])).map(value => {
       const subset = rows.filter(row => row[column] === value);
+      // labels come from the dimension values, so NULL values are labelled
+      // with the NULL_STRING placeholder
+      const label = isTemporal(column) ? value : formatNullValue(value);
       return {
         // deeper levels carry the dim path in the name, like the backend
-        name: level === 0 ? value : [...dims, value],
+        name: level === 0 ? label : [...dims, label],
         val: aggregate(subset, metric, op),
-        children: nest(metric, subset, level + 1, [...dims, value]),
+        children: nest(metric, subset, level + 1, [...dims, label]),
       };
     });
   };
@@ -145,6 +151,7 @@ function nestPointComparison(
       const subset = rows.filter(row => row[column] === value);
       const untilRows = subset.filter(row => row[DTTM_ALIAS] === until);
       const sinceRows = subset.filter(row => row[DTTM_ALIAS] === since);
+      const label = isTemporal(column) ? value : formatNullValue(value);
       const untilValue = untilRows.length
         ? aggregate(untilRows, metric, 'sum')
         : null;
@@ -152,9 +159,9 @@ function nestPointComparison(
         ? aggregate(sinceRows, metric, 'sum')
         : null;
       return {
-        name: level === 0 ? value : [...dims, value],
+        name: level === 0 ? label : [...dims, label],
         val: groupedCompare(untilValue, sinceValue),
-        children: nest(metric, subset, level + 1, [...dims, value]),
+        children: nest(metric, subset, level + 1, [...dims, label]),
       };
     });
   };

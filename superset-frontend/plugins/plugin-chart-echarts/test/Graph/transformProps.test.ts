@@ -16,7 +16,7 @@
  * specific language governing permissions and limitations
  * under the License.
  */
-import { ChartProps, SqlaFormData } from '@superset-ui/core';
+import { ChartProps, NULL_STRING, SqlaFormData } from '@superset-ui/core';
 import { supersetTheme } from '@apache-superset/core/theme';
 import transformProps from '../../src/Graph/transformProps';
 import { DEFAULT_GRAPH_SERIES_OPTION } from '../../src/Graph/constants';
@@ -262,6 +262,55 @@ describe('EchartsGraph transformProps', () => {
         }),
       }),
     );
+  });
+
+  test('should label NULL categories with NULL_STRING', () => {
+    const formData: SqlaFormData = {
+      colorScheme: 'bnbColors',
+      datasource: '3__table',
+      granularity_sqla: 'ds',
+      metric: 'count',
+      source: 'source_column',
+      target: 'target_column',
+      sourceCategory: 'source_category_column',
+      targetCategory: 'target_category_column',
+      viz_type: 'graph',
+    };
+    const queriesData = [
+      {
+        colnames: [
+          'source_column',
+          'target_column',
+          'source_category_column',
+          'target_category_column',
+          'count',
+        ],
+        data: [
+          {
+            source_column: 'source_value',
+            target_column: 'target_value',
+            source_category_column: null,
+            target_category_column: 'category_value_2',
+            count: 6,
+          },
+        ],
+      },
+    ];
+    const chartProps = new ChartProps({
+      formData,
+      width: 800,
+      height: 600,
+      queriesData,
+      theme: supersetTheme,
+    });
+    const { echartOptions } = transformProps(
+      chartProps as EchartsGraphChartProps,
+    );
+
+    expect((echartOptions.legend as { data: string[] }).data).toEqual([
+      NULL_STRING,
+      'category_value_2',
+    ]);
   });
 });
 

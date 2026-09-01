@@ -101,7 +101,8 @@ def histogram(
     else:
         # with grouping
         histogram_df = (
-            df.groupby(groupby)[column]
+            # dropna=False keeps NULL dimension values as their own group
+            df.groupby(groupby, dropna=False)[column]
             .apply(lambda x: Series(hist_values(x)))
             .unstack(fill_value=0)
         )

@@ -27,8 +27,7 @@ import {
   TitleFormData,
 } from './types';
 
-// eslint-disable-next-line import/prefer-default-export
-export const NULL_STRING = '<NULL>';
+export { NULL_STRING } from '@superset-ui/core';
 
 export const TIMESERIES_CONSTANTS = {
   gridOffsetRight: 20,

@@ -19,12 +19,13 @@
 import {
   ChartProps,
   ensureIsArray,
+  formatNullValue,
   getColumnLabel,
   getMetricLabel,
 } from '@superset-ui/core';
 
 interface ChordData {
-  nodes: unknown[];
+  nodes: string[];
   matrix: unknown[][];
 }
 
@@ -54,7 +55,9 @@ function buildChordData(
     values.get(source)!.set(record[targetLabel], record[metricLabel]);
   });
   return {
-    nodes,
+    // labels are rendered from the node values, so NULL values need the
+    // NULL_STRING placeholder to be distinguishable from an empty label
+    nodes: nodes.map(formatNullValue),
     matrix: nodes.map(target =>
       nodes.map(source => values.get(source)?.get(target) ?? 0),
     ),

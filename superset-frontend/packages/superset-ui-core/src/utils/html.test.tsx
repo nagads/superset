@@ -26,6 +26,7 @@ import {
   getParagraphContents,
   extractTextFromHTML,
 } from './html';
+import { ESCAPED_NULL_STRING, NULL_STRING } from './nullValue';
 
 describe('sanitizeHtml', () => {
   test('should sanitize the HTML string', () => {
@@ -61,6 +62,11 @@ describe('sanitizeHtml', () => {
     const sanitizedString = sanitizeHtml(htmlString);
     expect(sanitizedString).not.toContain('javascript');
     expect(sanitizedString).not.toContain('url(');
+  });
+
+  test('should keep NULL_STRING labels visible', () => {
+    const sanitizedString = sanitizeHtml(`<div>${NULL_STRING}</div>`);
+    expect(sanitizedString).toBe(`<div>${ESCAPED_NULL_STRING}</div>`);
   });
 });
 

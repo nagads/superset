@@ -18,6 +18,7 @@
  */
 import { FilterXSS, getDefaultWhiteList } from 'xss';
 import { DataRecordValue } from '../types';
+import { escapeNullString } from './nullValue';
 
 // Restrict inline `style` attributes to a small set of presentational CSS
 // properties. Overlay/positioning properties (e.g. position, z-index, top,
@@ -93,7 +94,9 @@ const xssFilter = new FilterXSS({
 });
 
 export function sanitizeHtml(htmlString: string) {
-  return xssFilter.process(htmlString);
+  // NULL_STRING looks like a tag, so escape it first: stripIgnoreTag would
+  // otherwise drop it and NULL labels would render empty.
+  return xssFilter.process(escapeNullString(htmlString));
 }
 
 const KNOWN_HTML_TAGS = new Set([

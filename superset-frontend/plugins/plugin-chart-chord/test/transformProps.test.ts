@@ -17,7 +17,7 @@
  * under the License.
  */
 import { supersetTheme } from '@apache-superset/core/theme';
-import { ChartProps } from '@superset-ui/core';
+import { ChartProps, NULL_STRING } from '@superset-ui/core';
 import transformProps from '../src/transformProps';
 
 const baseChartProps = {
@@ -80,6 +80,29 @@ test('keeps the last value for duplicate source/target pairs', () => {
     data: { nodes: string[]; matrix: number[][] };
   };
   expect(data.matrix[1][0]).toEqual(9);
+});
+
+test('labels NULL nodes with NULL_STRING', () => {
+  const chartProps = new ChartProps({
+    ...baseChartProps,
+    formData,
+    queriesData: [
+      {
+        data: [
+          { source_col: 'a', target_col: null, sum__value: 10 },
+          { source_col: null, target_col: 'a', sum__value: 5 },
+        ],
+      },
+    ],
+  });
+  const { data } = transformProps(chartProps) as {
+    data: { nodes: string[]; matrix: number[][] };
+  };
+  expect(data.nodes).toEqual(['a', NULL_STRING]);
+  expect(data.matrix).toEqual([
+    [0, 5],
+    [10, 0],
+  ]);
 });
 
 test('passes through legacy pre-shaped payloads', () => {

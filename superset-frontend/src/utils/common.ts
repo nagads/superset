@@ -22,12 +22,13 @@ import {
   TimeFormats,
   ensureIsArray,
   JsonObject,
+  NULL_STRING,
 } from '@superset-ui/core';
 
 // ATTENTION: If you change any constants, make sure to also change constants.py
 
 export const EMPTY_STRING = '<empty string>';
-export const NULL_STRING = '<NULL>';
+export { NULL_STRING };
 export const TRUE_STRING = 'TRUE';
 export const FALSE_STRING = 'FALSE';
 

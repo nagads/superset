@@ -19,6 +19,7 @@
 import {
   ChartProps,
   ChartPropsConfig,
+  ESCAPED_NULL_STRING,
   getNumberFormatter,
   SqlaFormData,
 } from '@superset-ui/core';
@@ -242,6 +243,7 @@ describe('Bubble formatTooltip', () => {
       dollerFormatter,
       dollerFormatter,
       percentFormatter,
+      true,
     );
     expect(html).toContain('bubble title');
     expect(html).toContain('bubble dimension');
@@ -273,6 +275,22 @@ describe('Bubble formatTooltip', () => {
     expect(html).toContain('$10,000.00');
     expect(html).toContain('$25,000.00');
     expect(html).toContain('300.0%');
+  });
+  test('Should label NULL entity and dimension values with NULL_STRING', () => {
+    const params = {
+      data: [10000, 25000, 3, null, null],
+    };
+    const html = formatTooltip(
+      params,
+      'x-axis-label',
+      'y-axis-label',
+      'size-label',
+      dollerFormatter,
+      dollerFormatter,
+      percentFormatter,
+      true,
+    );
+    expect(html).toContain(`${ESCAPED_NULL_STRING} (${ESCAPED_NULL_STRING})`);
   });
 });
 

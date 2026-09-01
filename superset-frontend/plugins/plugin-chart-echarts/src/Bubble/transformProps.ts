@@ -27,6 +27,7 @@ import {
   getMetricLabel,
   NumberFormatter,
   tooltipHtml,
+  formatNullValue,
 } from '@superset-ui/core';
 import { EchartsBubbleChartProps, EchartsBubbleFormData } from './types';
 import { DEFAULT_FORM_DATA, MINIMUM_BUBBLE_SIZE } from './constants';
@@ -38,7 +39,6 @@ import { parseAxisBound } from '../utils/controls';
 import { getDefaultTooltip } from '../utils/tooltip';
 import { getPadding } from '../Timeseries/transformers';
 import { convertInteger } from '../utils/convertInteger';
-import { NULL_STRING } from '../constants';
 
 const isIterable = (obj: any): obj is Iterable<any> =>
   obj != null && typeof obj[Symbol.iterator] === 'function';
@@ -81,10 +81,14 @@ export function formatTooltip(
   xAxisFormatter: NumberFormatter,
   yAxisFormatter: NumberFormatter,
   tooltipSizeFormatter: NumberFormatter,
+  hasSeries = false,
 ) {
-  const title = params.data[4]
-    ? `${params.data[4]} (${params.data[3]})`
-    : params.data[3];
+  const entityName = formatNullValue(params.data[3]);
+  // the series value is only meaningful when a series dimension is set, and it
+  // is NULL rather than absent when it is set
+  const title = hasSeries
+    ? `${formatNullValue(params.data[4])} (${entityName})`
+    : entityName;
 
   return tooltipHtml(
     [
@@ -150,8 +154,8 @@ export default function transformProps(chartProps: EchartsBubbleChartProps) {
 
   data.forEach(datum => {
     const dataName = seriesLabel ? datum[seriesLabel] : datum[entityLabel];
-    const name = dataName ? String(dataName) : NULL_STRING;
-    const bubbleSeriesValue = seriesLabel ? datum[seriesLabel] : null;
+    const name = formatNullValue(dataName);
+    const bubbleSeriesValue = seriesLabel ? (datum[seriesLabel] ?? null) : null;
 
     series.push({
       name,
@@ -271,6 +275,7 @@ export default function transformProps(chartProps: EchartsBubbleChartProps) {
           xAxisFormatter,
           yAxisFormatter,
           tooltipSizeFormatter,
+          Boolean(seriesLabel),
         ),
     },
     grid: { ...defaultGrid, ...padding },
