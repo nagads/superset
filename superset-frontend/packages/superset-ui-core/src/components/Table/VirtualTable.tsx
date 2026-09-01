@@ -177,11 +177,24 @@ const VirtualTable = <RecordType extends object>(
    * There are cases where a user could set the width of each column and the total width is less than width of
    * the table.  In this case we will stretch the last column to use the extra space
    */
-  if (totalWidth < tableWidth) {
+  if (mergedColumns.length && totalWidth < tableWidth) {
     const lastColumn = mergedColumns[mergedColumns.length - 1];
-    lastColumn.width =
-      (lastColumn.width as number) + Math.floor(tableWidth - totalWidth);
+    const extraWidth = Math.floor(tableWidth - totalWidth);
+    lastColumn.width = (lastColumn.width as number) + extraWidth;
+    totalWidth += extraWidth;
   }
+
+  /*
+   * The header is a plain table laid out from the column widths while the body is rendered
+   * by react-window from those same widths. A viewport relative horizontal scroll value
+   * (e.g. `100vw`) stretches the header columns past the body columns whenever the table is
+   * narrower than the viewport, such as inside a modal, so the exact total column width is
+   * used instead to keep the header aligned with the body.
+   */
+  const mergedScroll = {
+    ...scroll,
+    x: totalWidth || scroll?.x,
+  };
 
   const gridRef = useRef<GridImperativeAPI>(null);
   const [connectObject] = useState<any>(() => {
@@ -288,7 +301,7 @@ const VirtualTable = <RecordType extends object>(
           body: renderVirtualList,
         }}
         pagination={pagination ? modifiedPagination : false}
-        scroll={scroll}
+        scroll={mergedScroll}
         columns={mergedColumns}
       />
     </div>
