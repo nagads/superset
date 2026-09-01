@@ -19,6 +19,7 @@
 import {
   ChartProps,
   ensureIsArray,
+  formatNullValue,
   getColumnLabel,
   getMetricLabel,
 } from '@superset-ui/core';
@@ -32,7 +33,8 @@ interface ChordData {
  * Builds the square adjacency matrix that d3.chord expects, the way the
  * legacy explore_json endpoint used to server-side: nodes are the union
  * of source and target values, matrix[target][source] holds the
- * (directional) metric value.
+ * (directional) metric value. Node labels keep NULL visible instead of
+ * rendering as an empty label.
  */
 function buildChordData(
   records: Record<string, unknown>[],
@@ -54,7 +56,7 @@ function buildChordData(
     values.get(source)!.set(record[targetLabel], record[metricLabel]);
   });
   return {
-    nodes,
+    nodes: nodes.map(formatNullValue),
     matrix: nodes.map(target =>
       nodes.map(source => values.get(source)?.get(target) ?? 0),
     ),

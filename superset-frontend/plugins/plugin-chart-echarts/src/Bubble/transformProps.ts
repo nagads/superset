@@ -31,7 +31,11 @@ import {
 import { EchartsBubbleChartProps, EchartsBubbleFormData } from './types';
 import { DEFAULT_FORM_DATA, MINIMUM_BUBBLE_SIZE } from './constants';
 import { defaultGrid } from '../defaults';
-import { getLegendProps, getMinAndMaxFromBounds } from '../utils/series';
+import {
+  formatSeriesName,
+  getLegendProps,
+  getMinAndMaxFromBounds,
+} from '../utils/series';
 import { resolveLegendLayout } from '../utils/legendLayout';
 import { Refs } from '../types';
 import { parseAxisBound } from '../utils/controls';
@@ -82,9 +86,11 @@ export function formatTooltip(
   yAxisFormatter: NumberFormatter,
   tooltipSizeFormatter: NumberFormatter,
 ) {
-  const title = params.data[4]
-    ? `${params.data[4]} (${params.data[3]})`
-    : params.data[3];
+  const entityName = formatSeriesName(params.data[3]);
+  const title =
+    params.data[4] === undefined || params.data[4] === null
+      ? entityName
+      : `${formatSeriesName(params.data[4])} (${entityName})`;
 
   return tooltipHtml(
     [

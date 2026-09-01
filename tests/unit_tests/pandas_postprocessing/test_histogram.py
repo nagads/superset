@@ -232,3 +232,15 @@ def test_histogram_rejects_bool_bins():
     for bad_bins in (True, False):
         with pytest.raises(InvalidPostProcessingError):
             histogram(data, "a", [], bad_bins)
+
+
+def test_histogram_with_null_groupby():
+    data_with_nulls = DataFrame(
+        {
+            "group": ["A", "A", None, None],
+            "a": [1, 2, 9, 10],
+        }
+    )
+    result = histogram(data_with_nulls, "a", ["group"], 2)
+    assert len(result) == 2
+    assert result["group"].isna().sum() == 1

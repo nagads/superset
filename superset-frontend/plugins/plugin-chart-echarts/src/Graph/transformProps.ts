@@ -21,6 +21,8 @@ import {
   getMetricLabel,
   DataRecord,
   DataRecordValue,
+  formatNullValue,
+  NULL_STRING,
   tooltipHtml,
 } from '@superset-ui/core';
 import type { EChartsCoreOption } from 'echarts/core';
@@ -40,7 +42,6 @@ import {
   getChartPadding,
   getColtypesMapping,
   getLegendProps,
-  sanitizeHtml,
 } from '../utils/series';
 import { resolveLegendLayout } from '../utils/legendLayout';
 import { getDefaultTooltip } from '../utils/tooltip';
@@ -149,7 +150,7 @@ function getCategoryName(columnName: string, name?: DataRecordValue) {
     return `${columnName}: true`;
   }
   if (name == null) {
-    return 'N/A';
+    return NULL_STRING;
   }
   return String(name);
 }
@@ -249,8 +250,8 @@ export default function transformProps(
     if (!value) {
       return;
     }
-    const sourceName = link[source] as string;
-    const targetName = link[target] as string;
+    const sourceName = formatNullValue(link[source]) as string;
+    const targetName = formatNullValue(link[target]) as string;
     const sourceCategoryName = sourceCategory
       ? getCategoryName(sourceCategory, link[sourceCategory])
       : undefined;
@@ -357,12 +358,8 @@ export default function transformProps(
       ...getDefaultTooltip(refs),
       show: !inContextMenu,
       formatter: (params: any): string => {
-        const source = sanitizeHtml(
-          getKeyByValue(nodes, Number(params.data.source)),
-        );
-        const target = sanitizeHtml(
-          getKeyByValue(nodes, Number(params.data.target)),
-        );
+        const source = getKeyByValue(nodes, Number(params.data.source));
+        const target = getKeyByValue(nodes, Number(params.data.target));
         const title = `${source} > ${target}`;
         return tooltipHtml([[metricLabel, `${params.value}`]], title);
       },

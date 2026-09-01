@@ -17,6 +17,8 @@
  * under the License.
  */
 import {
+  NULL_STRING,
+  NULL_STRING_HTML,
   sanitizeHtml,
   tooltipHtml,
   truncateLabel,
@@ -271,4 +273,9 @@ describe('tooltipHtml truncation modes', () => {
       );
     });
   });
+});
+
+test('keeps NULL labels visible instead of letting them be sanitized away', () => {
+  const html = tooltipHtml([['dimension', NULL_STRING]], NULL_STRING);
+  expect(html.split(NULL_STRING_HTML)).toHaveLength(3);
 });
