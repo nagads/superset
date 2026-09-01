@@ -15,11 +15,17 @@
 # specific language governing permissions and limitations
 # under the License.
 
+from typing import Any
 from unittest.mock import patch, PropertyMock
 
 from flask import current_app
 
 from superset.models.dashboard import Dashboard
+from superset.utils import json
+
+
+def _layout(**nodes: Any) -> str:
+    return json.dumps({"DASHBOARD_VERSION_KEY": "v2", **nodes})
 
 
 def test_dashboard_link_escapes_slug(app_context: None) -> None:
@@ -127,3 +133,78 @@ def test_thumbnail_url_works_outside_request_context(app_context: None) -> None:
         url = dash.thumbnail_url
 
     assert url == "/api/v1/dashboard/7/thumbnail/abc123/"
+
+
+def test_tabs_valid_layout(app_context: None) -> None:
+    dash = Dashboard()
+    dash.position_json = _layout(
+        ROOT_ID={"type": "ROOT", "id": "ROOT_ID", "children": ["GRID_ID"]},
+        GRID_ID={"type": "GRID", "id": "GRID_ID", "children": ["TABS-1"]},
+        **{
+            "TABS-1": {
+                "type": "TABS",
+                "id": "TABS-1",
+                "children": ["TAB-1"],
+                "meta": {},
+            },
+            "TAB-1": {
+                "type": "TAB",
+                "id": "TAB-1",
+                "children": [],
+                "meta": {"text": "First"},
+            },
+        },
+    )
+
+    assert dash.tabs["all_tabs"] == {"TAB-1": "First"}
+
+
+def test_tabs_skips_children_missing_from_layout(app_context: None) -> None:
+    """A ``children`` entry that names an undefined node is ignored."""
+    dash = Dashboard()
+    dash.position_json = _layout(
+        ROOT_ID={"type": "ROOT", "id": "ROOT_ID", "children": ["GRID_ID"]},
+        GRID_ID={"type": "GRID", "id": "GRID_ID", "children": ["TABS-1"]},
+        **{
+            "TABS-1": {
+                "type": "TABS",
+                "id": "TABS-1",
+                "children": ["TAB-1", "TAB-2"],
+                "meta": {},
+            },
+            "TAB-1": {
+                "type": "TAB",
+                "id": "TAB-1",
+                "children": [],
+                "meta": {"text": "First"},
+            },
+        },
+    )
+
+    assert dash.tabs["all_tabs"] == {"TAB-1": "First"}
+
+
+def test_tabs_tab_without_meta_text(app_context: None) -> None:
+    dash = Dashboard()
+    dash.position_json = _layout(
+        ROOT_ID={"type": "ROOT", "id": "ROOT_ID", "children": ["GRID_ID"]},
+        GRID_ID={"type": "GRID", "id": "GRID_ID", "children": ["TABS-1"]},
+        **{
+            "TABS-1": {
+                "type": "TABS",
+                "id": "TABS-1",
+                "children": ["TAB-1"],
+                "meta": {},
+            },
+            "TAB-1": {"type": "TAB", "id": "TAB-1", "children": []},
+        },
+    )
+
+    assert dash.tabs["all_tabs"] == {"TAB-1": ""}
+
+
+def test_tabs_layout_without_root(app_context: None) -> None:
+    dash = Dashboard()
+    dash.position_json = json.dumps({"foo": 1})
+
+    assert dash.tabs == {}

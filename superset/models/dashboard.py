@@ -19,7 +19,7 @@ from __future__ import annotations
 import logging
 import uuid
 from collections import defaultdict, deque
-from typing import Any, Callable
+from typing import Any, Callable, Optional
 
 import sqlalchemy as sqla
 from flask import current_app as app, has_request_context, url_for
@@ -129,6 +129,52 @@ dashboard_slices = Table(
         primary_key=True,
     ),
 )
+
+
+def _get_layout_node(
+    position: dict[str, Any], node_id: str
+) -> Optional[dict[str, Any]]:
+    """
+    Return the layout node ``node_id``, or ``None`` when the layout does not
+    define it as a usable node.
+    """
+    node = position.get(node_id)
+    if isinstance(node, dict) and {"type", "id"} <= node.keys():
+        return node
+    logger.warning("Dashboard layout references an undefined node: %s", node_id)
+    return None
+
+
+def _build_tab_tree(
+    position: dict[str, Any],
+    node: dict[str, Any],
+    children: list[dict[str, Any]],
+    queue: deque[tuple[dict[str, Any], list[dict[str, Any]]]],
+    all_tabs: dict[str, str],
+) -> None:
+    """
+    Function for building the tab tree structure and list of all tabs
+    """
+
+    new_children: list[dict[str, Any]] = []
+    # new children to overwrite parent's children
+    for child_id in node.get("children", []):
+        child = _get_layout_node(position, child_id)
+        if child is None:
+            continue
+        if node["type"] == "TABS":
+            # if TABS add create a new list and append children to it
+            children.append(child)
+            queue.append((child, new_children))
+        elif node["type"] in ["GRID", "ROOT"]:
+            queue.append((child, children))
+        elif node["type"] == "TAB":
+            queue.append((child, new_children))
+    if node["type"] == "TAB":
+        node["children"] = new_children
+        node["title"] = (node.get("meta") or {}).get("text", "")
+        node["value"] = node["id"]
+        all_tabs[node["id"]] = node["title"]
 
 
 class Dashboard(CoreDashboard, SoftDeleteMixin, AuditMixinNullable, ImportExportMixin):
@@ -379,49 +425,21 @@ class Dashboard(CoreDashboard, SoftDeleteMixin, AuditMixinNullable, ImportExport
 
     @property
     def tabs(self) -> dict[str, Any]:
-        if self.position == {}:
+        position = self.position
+        if position == {}:
             return {}
 
-        def get_node(node_id: str) -> dict[str, Any]:
-            """
-            Helper function for getting a node from the position_data
-            """
-            return self.position[node_id]
+        root = _get_layout_node(position, "ROOT_ID")
+        if root is None:
+            return {}
 
-        def build_tab_tree(
-            node: dict[str, Any], children: list[dict[str, Any]]
-        ) -> None:
-            """
-            Function for building the tab tree structure and list of all tabs
-            """
-
-            new_children: list[dict[str, Any]] = []
-            # new children to overwrite parent's children
-            for child_id in node.get("children", []):
-                child = get_node(child_id)
-                if node["type"] == "TABS":
-                    # if TABS add create a new list and append children to it
-                    # new_children.append(child)
-                    children.append(child)
-                    queue.append((child, new_children))
-                elif node["type"] in ["GRID", "ROOT"]:
-                    queue.append((child, children))
-                elif node["type"] == "TAB":
-                    queue.append((child, new_children))
-            if node["type"] == "TAB":
-                node["children"] = new_children
-                node["title"] = node["meta"]["text"]
-                node["value"] = node["id"]
-                all_tabs[node["id"]] = node["title"]
-
-        root = get_node("ROOT_ID")
         tab_tree: list[dict[str, Any]] = []
         all_tabs: dict[str, str] = {}
         queue: deque[tuple[dict[str, Any], list[dict[str, Any]]]] = deque()
         queue.append((root, tab_tree))
         while queue:
             node, children = queue.popleft()
-            build_tab_tree(node, children)
+            _build_tab_tree(position, node, children, queue, all_tabs)
 
         return {"all_tabs": all_tabs, "tab_tree": tab_tree}
 
