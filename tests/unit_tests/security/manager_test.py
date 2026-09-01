@@ -1439,6 +1439,78 @@ def test_query_context_modified_control_specific_column_params(
     assert not query_context_modified(query_context)
 
 
+def test_query_context_modified_scalar_groupby(
+    mocker: MockerFixture,
+) -> None:
+    """
+    A chart storing a single-value control as a bare string (``heatmap_v2``'s
+    group-by) sends that scalar in ``form_data``; it must compare as one value
+    rather than being iterated character by character.
+    """
+    query_context = mocker.MagicMock()
+    query_context.slice_.id = 42
+    query_context.slice_.query_context = None
+    query_context.slice_.params_dict = {
+        "viz_type": "heatmap_v2",
+        "groupby": "division",
+        "metric": "count",
+    }
+
+    query_context.form_data = {
+        "slice_id": 42,
+        "groupby": "division",
+        "metric": "count",
+    }
+    query_context.queries = [QueryObject(columns=["division"], metrics=["count"])]
+    assert not query_context_modified(query_context)
+
+
+def test_query_context_modified_scalar_groupby_tampered(
+    mocker: MockerFixture,
+) -> None:
+    """
+    A scalar single-value control referencing a column the chart does not store
+    is still rejected.
+    """
+    query_context = mocker.MagicMock()
+    query_context.slice_.id = 42
+    query_context.slice_.query_context = None
+    query_context.slice_.params_dict = {
+        "viz_type": "heatmap_v2",
+        "groupby": "division",
+        "metric": "count",
+    }
+
+    query_context.form_data = {
+        "slice_id": 42,
+        "groupby": "ssn",
+        "metric": "count",
+    }
+    query_context.queries = [QueryObject(columns=["ssn"], metrics=["count"])]
+    assert query_context_modified(query_context)
+
+
+def test_query_context_modified_scalar_query_column(
+    mocker: MockerFixture,
+) -> None:
+    """
+    A scalar column on the query object itself is compared as a single value.
+    """
+    query_context = mocker.MagicMock()
+    query_context.slice_.id = 42
+    query_context.slice_.query_context = None
+    query_context.slice_.params_dict = {
+        "groupby": ["division"],
+        "metric": "count",
+    }
+
+    query_context.form_data = {"slice_id": 42}
+    query = QueryObject(metrics=["count"])
+    query.columns = "division"  # type: ignore[assignment]
+    query_context.queries = [query]
+    assert not query_context_modified(query_context)
+
+
 def test_query_context_modified_novel_values_still_tampered(
     mocker: MockerFixture,
 ) -> None:
