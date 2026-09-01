@@ -131,6 +131,56 @@ dashboard_slices = Table(
 )
 
 
+def build_tab_tree(position: dict[str, Any]) -> dict[str, Any]:
+    """
+    Build the tab tree structure and the list of all tabs of a dashboard layout
+
+    The layout is not guaranteed to be coherent: it may reference nodes it does not
+    define, omit ``ROOT_ID`` or carry a tab without a title. Such a layout yields a
+    partial tree instead of an error, so that a dashboard holding one stays readable
+    and writable.
+    """
+
+    def get_node(node_id: str) -> dict[str, Any] | None:
+        node = position.get(node_id)
+        return node if isinstance(node, dict) else None
+
+    def visit(
+        node_id: str, node: dict[str, Any], children: list[dict[str, Any]]
+    ) -> None:
+        node_type = node.get("type")
+        if node_type not in ("ROOT", "GRID", "TABS", "TAB"):
+            return
+        # new children to overwrite parent's children
+        new_children: list[dict[str, Any]] = []
+        descendants = children if node_type in ("ROOT", "GRID") else new_children
+        for child_id in node.get("children") or []:
+            child = get_node(child_id)
+            if child is None:
+                continue
+            if node_type == "TABS":
+                children.append(child)
+            queue.append((child_id, child, descendants))
+        if node_type == "TAB":
+            node["children"] = new_children
+            node["title"] = (node.get("meta") or {}).get("text", "")
+            node["value"] = node_id
+            all_tabs[node_id] = node["title"]
+
+    root = get_node("ROOT_ID")
+    if root is None:
+        return {}
+    tab_tree: list[dict[str, Any]] = []
+    all_tabs: dict[str, str] = {}
+    queue: deque[tuple[str, dict[str, Any], list[dict[str, Any]]]] = deque(
+        [("ROOT_ID", root, tab_tree)]
+    )
+    while queue:
+        visit(*queue.popleft())
+
+    return {"all_tabs": all_tabs, "tab_tree": tab_tree}
+
+
 class Dashboard(CoreDashboard, SoftDeleteMixin, AuditMixinNullable, ImportExportMixin):
     """The dashboard object!"""
 
@@ -379,51 +429,7 @@ class Dashboard(CoreDashboard, SoftDeleteMixin, AuditMixinNullable, ImportExport
 
     @property
     def tabs(self) -> dict[str, Any]:
-        if self.position == {}:
-            return {}
-
-        def get_node(node_id: str) -> dict[str, Any]:
-            """
-            Helper function for getting a node from the position_data
-            """
-            return self.position[node_id]
-
-        def build_tab_tree(
-            node: dict[str, Any], children: list[dict[str, Any]]
-        ) -> None:
-            """
-            Function for building the tab tree structure and list of all tabs
-            """
-
-            new_children: list[dict[str, Any]] = []
-            # new children to overwrite parent's children
-            for child_id in node.get("children", []):
-                child = get_node(child_id)
-                if node["type"] == "TABS":
-                    # if TABS add create a new list and append children to it
-                    # new_children.append(child)
-                    children.append(child)
-                    queue.append((child, new_children))
-                elif node["type"] in ["GRID", "ROOT"]:
-                    queue.append((child, children))
-                elif node["type"] == "TAB":
-                    queue.append((child, new_children))
-            if node["type"] == "TAB":
-                node["children"] = new_children
-                node["title"] = node["meta"]["text"]
-                node["value"] = node["id"]
-                all_tabs[node["id"]] = node["title"]
-
-        root = get_node("ROOT_ID")
-        tab_tree: list[dict[str, Any]] = []
-        all_tabs: dict[str, str] = {}
-        queue: deque[tuple[dict[str, Any], list[dict[str, Any]]]] = deque()
-        queue.append((root, tab_tree))
-        while queue:
-            node, children = queue.popleft()
-            build_tab_tree(node, children)
-
-        return {"all_tabs": all_tabs, "tab_tree": tab_tree}
+        return build_tab_tree(self.position)
 
     def update_thumbnail(self) -> None:
         cache_dashboard_thumbnail.delay(

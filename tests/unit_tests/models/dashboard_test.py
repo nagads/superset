@@ -20,6 +20,54 @@ from unittest.mock import patch, PropertyMock
 from flask import current_app
 
 from superset.models.dashboard import Dashboard
+from superset.utils import json
+
+
+def _dashboard_with_position(position: dict[str, object]) -> Dashboard:
+    dash = Dashboard()
+    dash.id = 1
+    dash.position_json = json.dumps(position)
+    return dash
+
+
+def test_tabs_skips_children_missing_from_the_layout() -> None:
+    """A `children` entry that does not resolve is skipped, not raised on."""
+    dash = _dashboard_with_position(
+        {
+            "ROOT_ID": {"type": "ROOT", "id": "ROOT_ID", "children": ["GRID_ID"]},
+            "GRID_ID": {"type": "GRID", "id": "GRID_ID", "children": ["TABS-1"]},
+            "TABS-1": {
+                "type": "TABS",
+                "id": "TABS-1",
+                "children": ["TAB-1", "TAB-2"],
+                "meta": {},
+            },
+            "TAB-1": {
+                "type": "TAB",
+                "id": "TAB-1",
+                "children": [],
+                "meta": {"text": "First"},
+            },
+        }
+    )
+
+    assert dash.tabs["all_tabs"] == {"TAB-1": "First"}
+
+
+def test_tabs_defaults_title_for_tab_without_meta() -> None:
+    dash = _dashboard_with_position(
+        {
+            "ROOT_ID": {"type": "ROOT", "id": "ROOT_ID", "children": ["TABS-1"]},
+            "TABS-1": {"type": "TABS", "id": "TABS-1", "children": ["TAB-1"]},
+            "TAB-1": {"type": "TAB", "id": "TAB-1", "children": []},
+        }
+    )
+
+    assert dash.tabs["all_tabs"] == {"TAB-1": ""}
+
+
+def test_tabs_is_empty_for_layout_without_root() -> None:
+    assert _dashboard_with_position({"foo": 1}).tabs == {}
 
 
 def test_dashboard_link_escapes_slug(app_context: None) -> None:
