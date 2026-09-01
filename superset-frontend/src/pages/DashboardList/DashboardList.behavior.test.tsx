@@ -21,6 +21,7 @@ import { mockUserSubjectsBootstrapData } from 'spec/helpers/mockBootstrapData';
 import { fireEvent, screen, waitFor } from 'spec/helpers/testing-library';
 import userEvent from '@testing-library/user-event';
 import { isFeatureEnabled } from '@superset-ui/core';
+import * as navigationUtils from 'src/utils/navigationUtils';
 import {
   API_ENDPOINTS,
   mockDashboards,
@@ -394,4 +395,28 @@ test('opens delete confirmation from list view trash icon', async () => {
       screen.queryByText(/Are you sure you want to delete/i),
     ).not.toBeInTheDocument();
   });
+});
+
+test('shows a pending state on the create button while the editor loads', async () => {
+  const navigateToSpy = jest
+    .spyOn(navigationUtils, 'navigateTo')
+    .mockImplementation(() => {});
+
+  renderDashboardList(mockUser);
+
+  const createButton = await screen.findByTestId('new-dashboard-button');
+  expect(createButton).not.toHaveClass('ant-btn-loading');
+
+  fireEvent.click(createButton);
+
+  expect(navigateToSpy).toHaveBeenCalledWith('/dashboard/new/', {
+    assign: true,
+  });
+  await waitFor(() => {
+    expect(screen.getByTestId('new-dashboard-button')).toHaveClass(
+      'ant-btn-loading',
+    );
+  });
+
+  navigateToSpy.mockRestore();
 });
