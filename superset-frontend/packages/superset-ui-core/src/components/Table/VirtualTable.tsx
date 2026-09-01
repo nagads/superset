@@ -169,6 +169,14 @@ const VirtualTable = <RecordType extends object>(
       if (!column.width) {
         modifiedColumn.width = defaultWidth;
       }
+      /*
+       * Header cells are truncated with an ellipsis when the label doesn't fit
+       * the column, so expose the full label as a native tooltip
+       */
+      if (typeof column.title === 'string' && !column.onHeaderCell) {
+        const { title } = column;
+        modifiedColumn.onHeaderCell = () => ({ title });
+      }
       totalWidth += modifiedColumn.width as number;
       return modifiedColumn;
     }) ?? [];
@@ -278,6 +286,15 @@ const VirtualTable = <RecordType extends object>(
     onChange: onPageChange,
   };
 
+  /*
+   * The antd header is a separate table sized by `scroll.x`. Any value wider
+   * than the sum of the column widths gets distributed over the header columns
+   * by the fixed table layout, which offsets every header from the virtualized
+   * body cell below it, so the header has to be sized to the same total width
+   * the grid uses for its columns
+   */
+  const mergedScroll = { ...scroll, x: totalWidth };
+
   return (
     <div ref={ref}>
       <StyledTable
@@ -288,7 +305,7 @@ const VirtualTable = <RecordType extends object>(
           body: renderVirtualList,
         }}
         pagination={pagination ? modifiedPagination : false}
-        scroll={scroll}
+        scroll={mergedScroll}
         columns={mergedColumns}
       />
     </div>
