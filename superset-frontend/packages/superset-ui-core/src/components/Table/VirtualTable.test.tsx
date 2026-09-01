@@ -95,6 +95,31 @@ test('virtualized table cells keep the DOM hooks other code (cypress, downloadAs
   });
 });
 
+test('header table width matches the total column width rendered by the grid', async () => {
+  const { container } = render(
+    <Table
+      columns={testColumns}
+      data={testData}
+      virtualize
+      height={200}
+      usePagination={false}
+    />,
+  );
+
+  const totalColumnWidth = testColumns.reduce(
+    (total, column) => total + ((column as { width: number }).width ?? 0),
+    0,
+  );
+
+  await waitFor(() => {
+    const headerTable = container.querySelector(
+      '.ant-table-header table',
+    ) as HTMLTableElement;
+    expect(headerTable).toBeInTheDocument();
+    expect(headerTable.style.width).toBe(`${totalColumnWidth}px`);
+  });
+});
+
 test('cell render functions receive their row data via cellProps rather than a stale closure', async () => {
   const columnsWithRender: ColumnsType<BasicData> = [
     {

@@ -177,11 +177,24 @@ const VirtualTable = <RecordType extends object>(
    * There are cases where a user could set the width of each column and the total width is less than width of
    * the table.  In this case we will stretch the last column to use the extra space
    */
-  if (totalWidth < tableWidth) {
+  if (totalWidth < tableWidth && mergedColumns.length > 0) {
     const lastColumn = mergedColumns[mergedColumns.length - 1];
-    lastColumn.width =
-      (lastColumn.width as number) + Math.floor(tableWidth - totalWidth);
+    const extraWidth = Math.floor(tableWidth - totalWidth);
+    lastColumn.width = (lastColumn.width as number) + extraWidth;
+    totalWidth += extraWidth;
   }
+
+  /*
+   * The header is laid out by antd from `scroll.x` while the body is laid out by
+   * react-window from the merged column widths.  A relative or viewport based
+   * `scroll.x` lets the browser stretch the header columns to fill a width the
+   * body never uses, which drifts the header out of alignment with the cells.
+   * Pinning `scroll.x` to the same total width the grid renders keeps both in sync.
+   */
+  const mergedScroll = {
+    ...scroll,
+    x: totalWidth > 0 ? totalWidth : scroll?.x,
+  };
 
   const gridRef = useRef<GridImperativeAPI>(null);
   const [connectObject] = useState<any>(() => {
@@ -288,7 +301,7 @@ const VirtualTable = <RecordType extends object>(
           body: renderVirtualList,
         }}
         pagination={pagination ? modifiedPagination : false}
-        scroll={scroll}
+        scroll={mergedScroll}
         columns={mergedColumns}
       />
     </div>
