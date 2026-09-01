@@ -75,6 +75,30 @@ const StyledTable = styled(AntTable)(
 const SMALL = 39;
 const MIDDLE = 47;
 
+let cachedScrollbarSize: number | undefined;
+
+/**
+ * Width of the browser's vertical scrollbar, measured once and cached.
+ * The virtualized body owns a scrollbar that the header doesn't have, so the
+ * space it occupies must be excluded from the column widths to keep the two
+ * aligned.
+ */
+const getScrollbarSize = () => {
+  if (cachedScrollbarSize !== undefined) {
+    return cachedScrollbarSize;
+  }
+  if (typeof document === 'undefined') {
+    return 0;
+  }
+  const probe = document.createElement('div');
+  probe.style.cssText =
+    'position:absolute;top:-9999px;width:100px;height:100px;overflow:scroll;';
+  document.body.appendChild(probe);
+  cachedScrollbarSize = probe.offsetWidth - probe.clientWidth;
+  document.body.removeChild(probe);
+  return cachedScrollbarSize;
+};
+
 interface VirtualGridCellProps {
   mergedColumns: AntTableProps<any>['columns'];
   rawData: readonly object[];
@@ -133,6 +157,7 @@ const VirtualTable = <RecordType extends object>(
 ) => {
   const {
     columns,
+    dataSource,
     pagination,
     onChange,
     height,
@@ -157,9 +182,18 @@ const VirtualTable = <RecordType extends object>(
     }
   });
 
+  const cellSize = size === TableSize.Middle ? MIDDLE : SMALL;
+  const bodyHeight = height || (scroll?.y as number) || 0;
+  const hasVerticalScroll =
+    bodyHeight > 0 && (dataSource?.length ?? 0) * cellSize > bodyHeight;
+  const availableWidth = Math.max(
+    tableWidth - (hasVerticalScroll ? getScrollbarSize() : 0),
+    0,
+  );
+
   let totalWidth = 0;
   const defaultWidth = Math.max(
-    Math.floor((tableWidth - staticColWidthTotal) / widthColumnCount),
+    Math.floor((availableWidth - staticColWidthTotal) / widthColumnCount),
     50,
   );
 
@@ -169,6 +203,15 @@ const VirtualTable = <RecordType extends object>(
       if (!column.width) {
         modifiedColumn.width = defaultWidth;
       }
+      const { title, onHeaderCell } = column;
+      // Headers are ellipsized when the column is too narrow, so the full
+      // label is exposed as a tooltip
+      if (typeof title === 'string') {
+        modifiedColumn.onHeaderCell = (headerColumn, index) => ({
+          ...onHeaderCell?.(headerColumn, index),
+          title,
+        });
+      }
       totalWidth += modifiedColumn.width as number;
       return modifiedColumn;
     }) ?? [];
@@ -177,10 +220,11 @@ const VirtualTable = <RecordType extends object>(
    * There are cases where a user could set the width of each column and the total width is less than width of
    * the table.  In this case we will stretch the last column to use the extra space
    */
-  if (totalWidth < tableWidth) {
+  if (mergedColumns.length && totalWidth < availableWidth) {
     const lastColumn = mergedColumns[mergedColumns.length - 1];
-    lastColumn.width =
-      (lastColumn.width as number) + Math.floor(tableWidth - totalWidth);
+    const extraWidth = Math.floor(availableWidth - totalWidth);
+    lastColumn.width = (lastColumn.width as number) + extraWidth;
+    totalWidth += extraWidth;
   }
 
   const gridRef = useRef<GridImperativeAPI>(null);
@@ -242,7 +286,6 @@ const VirtualTable = <RecordType extends object>(
   ) => {
     // eslint-disable-next-line no-param-reassign
     ref.current = connectObject;
-    const cellSize = size === TableSize.Middle ? MIDDLE : SMALL;
     return (
       <Grid
         gridRef={gridRef}
@@ -288,7 +331,13 @@ const VirtualTable = <RecordType extends object>(
           body: renderVirtualList,
         }}
         pagination={pagination ? modifiedPagination : false}
-        scroll={scroll}
+        /*
+         * The header is laid out by antd while the body is rendered by
+         * react-window. Handing the header a relative width (e.g. `100vw`)
+         * makes the browser scale its cells and knocks them out of alignment
+         * with the body, so it gets the exact total width of the columns.
+         */
+        scroll={{ ...scroll, x: totalWidth || scroll?.x }}
         columns={mergedColumns}
       />
     </div>
