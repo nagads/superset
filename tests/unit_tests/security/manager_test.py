@@ -1439,6 +1439,106 @@ def test_query_context_modified_control_specific_column_params(
     assert not query_context_modified(query_context)
 
 
+def test_query_context_modified_scalar_column_control(
+    mocker: MockerFixture,
+) -> None:
+    """
+    A chart storing a single column as a bare string (``heatmap_v2`` keeps its
+    group-by that way) replays that value in both ``form_data`` and the query;
+    the scalar must compare as one value, not as its characters.
+    """
+    query_context = mocker.MagicMock()
+    query_context.slice_.id = 42
+    query_context.slice_.query_context = None
+    query_context.slice_.params_dict = {
+        "groupby": "division",
+        "metric": "count",
+    }
+
+    query_context.form_data = {
+        "slice_id": 42,
+        "groupby": "division",
+        "metric": "count",
+    }
+    query_context.queries = [QueryObject(columns=["division"], metrics=["count"])]
+    assert not query_context_modified(query_context)
+
+
+def test_query_context_modified_scalar_column_control_tampered(
+    mocker: MockerFixture,
+) -> None:
+    """
+    A scalar column control still authorizes only its own value: requesting a
+    different column (including one spelled with the stored value's characters)
+    is tampering.
+    """
+    query_context = mocker.MagicMock()
+    query_context.slice_.id = 42
+    query_context.slice_.query_context = None
+    query_context.slice_.params_dict = {
+        "groupby": "division",
+        "metric": "count",
+    }
+    query_context.form_data = {"slice_id": 42, "metric": "count"}
+
+    query_context.queries = [QueryObject(columns=["ssn"], metrics=["count"])]
+    assert query_context_modified(query_context)
+
+    query_context.queries = [QueryObject(columns=["d"], metrics=["count"])]
+    assert query_context_modified(query_context)
+
+
+def test_query_context_modified_scalar_column_control_in_stored_query_context(
+    mocker: MockerFixture,
+) -> None:
+    """
+    A stored query context may hold a scalar column control too; it authorizes
+    the whole value rather than its characters.
+    """
+    query_context = mocker.MagicMock()
+    query_context.slice_.id = 42
+    query_context.slice_.query_context = json.dumps(
+        {"queries": [{"groupby": "division"}]}
+    )
+    query_context.slice_.params_dict = {"metric": "count"}
+    query_context.form_data = {"slice_id": 42, "metric": "count"}
+
+    query_context.queries = [QueryObject(columns=["division"], metrics=["count"])]
+    assert not query_context_modified(query_context)
+
+    query_context.queries = [QueryObject(columns=["n"], metrics=["count"])]
+    assert query_context_modified(query_context)
+
+
+def test_query_context_modified_scalar_column_control_orderby_allowed(
+    mocker: MockerFixture,
+) -> None:
+    """
+    A guest may sort an embedded chart by a column held in a scalar control.
+    """
+    query_context = mocker.MagicMock()
+    query_context.slice_.id = 42
+    query_context.slice_.query_context = None
+    query_context.slice_.params_dict = {
+        "groupby": "division",
+        "metric": "count",
+    }
+    query_context.form_data = {
+        "slice_id": 42,
+        "groupby": "division",
+        "metric": "count",
+        "orderby": [["division", True]],
+    }
+    query_context.queries = [
+        QueryObject(
+            columns=["division"],
+            metrics=["count"],
+            orderby=[("division", True)],
+        )
+    ]
+    assert not query_context_modified(query_context)
+
+
 def test_query_context_modified_novel_values_still_tampered(
     mocker: MockerFixture,
 ) -> None:

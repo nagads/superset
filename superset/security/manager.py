@@ -763,6 +763,23 @@ def _payload_value_identity(value: Any, *, is_metric: bool) -> str:
     return freeze_value(_denormalize_base_axis_column(value))
 
 
+def _ensure_list(value: Any) -> list[Any]:
+    """
+    The values held by a column/metric control, as a list.
+
+    Some controls store a single selection as a bare scalar instead of a
+    one-item list (``heatmap_v2`` keeps its group-by as a plain column name),
+    and the generated payload carries the same shape. Iterating such a value
+    directly would walk a string character by character, so every site that
+    iterates a control value goes through this.
+    """
+    if value is None:
+        return []
+    if isinstance(value, (list, tuple)):
+        return list(value)
+    return [value]
+
+
 def _native_filter_allowed_targets(
     query_context: "QueryContext", form_data: dict[str, Any]
 ) -> Optional[tuple[set[str], set[str]]]:
@@ -847,10 +864,10 @@ def _native_filter_query_modified(
     # Columns, group-by, and series columns may only reference target column(s);
     # adhoc (free-form SQL) columns cannot be validated, so reject them.
     for key in ("columns", "groupby", "series_columns"):
-        for col in getattr(query, key, None) or []:
+        for col in _ensure_list(getattr(query, key, None)):
             if not isinstance(col, str) or col not in allowed_columns:
                 return True
-    for metric in getattr(query, "metrics", None) or []:
+    for metric in _ensure_list(getattr(query, "metrics", None)):
         if not _native_filter_term_allowed(metric, allowed_columns, allowed_metrics):
             return True
     # A series-limit metric ranks the top-N groups in the inner query, so it is
@@ -968,9 +985,7 @@ def _add_visible_sort_targets(
     """
     Add visible column/metric orderby identifiers from a stored control value.
     """
-    if not isinstance(values, (list, tuple)):
-        return
-    for value in values:
+    for value in _ensure_list(values):
         label = _get_form_data_item_label(value, is_metric=is_metric)
         if label is not None and _is_hidden_table_column(column_config, label):
             continue
@@ -1557,7 +1572,7 @@ def _columns_metrics_modified(
         # ``_payload_value_identity``); metrics compare by exact frozen value.
         requested_values = {
             _payload_value_identity(value, is_metric=is_metric)
-            for value in form_data.get(key) or []
+            for value in _ensure_list(form_data.get(key))
         }
         # Stored params are read across every control name that can hold a
         # metric or column for some chart type: charts whose query is built
@@ -1576,14 +1591,14 @@ def _columns_metrics_modified(
         queries_values = {
             _payload_value_identity(value, is_metric=is_metric)
             for query in query_context.queries
-            for value in getattr(query, key, []) or []
+            for value in _ensure_list(getattr(query, key, None))
         }
         if stored_query_context:
             for query in stored_query_context.get("queries") or []:
                 for equiv_key in equivalent:
                     stored_values.update(
                         _payload_value_identity(value, is_metric=is_metric)
-                        for value in query.get(equiv_key) or []
+                        for value in _ensure_list(query.get(equiv_key))
                     )
 
         if not queries_values.issubset(stored_values):
