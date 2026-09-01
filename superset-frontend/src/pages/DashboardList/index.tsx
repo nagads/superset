@@ -224,6 +224,7 @@ function DashboardList(props: DashboardListProps) {
   const [dashboardToDelete, setDashboardToDelete] =
     useState<CRUDDashboard | null>(null);
 
+  const [creatingDashboard, setCreatingDashboard] = useState<boolean>(false);
   const [importingDashboard, showImportModal] = useState<boolean>(false);
   const [passwordFields, setPasswordFields] = useState<string[]>([]);
   const [preparingExport, setPreparingExport] = useState<boolean>(false);
@@ -854,7 +855,11 @@ function DashboardList(props: DashboardListProps) {
       icon: <Icons.PlusOutlined iconSize="m" />,
       name: t('Dashboard'),
       buttonStyle: 'primary',
+      loading: creatingDashboard,
       onClick: () => {
+        // `/dashboard/new/` creates the dashboard server-side and redirects,
+        // so this page stays visible until that request resolves.
+        setCreatingDashboard(true);
         navigateTo('/dashboard/new/', { assign: true });
       },
     });

@@ -37,6 +37,7 @@ import {
   API_ENDPOINTS,
   getLatestDashboardApiCall,
 } from './DashboardList.testHelpers';
+import { navigateTo } from 'src/utils/navigationUtils';
 
 jest.setTimeout(30000);
 
@@ -48,6 +49,11 @@ jest.mock('@superset-ui/core', () => ({
 jest.mock('src/utils/export', () => ({
   __esModule: true,
   default: jest.fn(),
+}));
+
+jest.mock('src/utils/navigationUtils', () => ({
+  ...jest.requireActual('src/utils/navigationUtils'),
+  navigateTo: jest.fn(),
 }));
 
 jest.mock('src/utils/getBootstrapData', () =>
@@ -176,6 +182,22 @@ test('shows delete confirmation', async () => {
   expect(
     await screen.findByText(/Are you sure you want to delete/i),
   ).toBeInTheDocument();
+});
+
+test('shows a loading state on the create button while the editor opens', async () => {
+  renderDashboardList(mockAdminUser);
+
+  const createButton = (await screen.findByText('Dashboard')).closest(
+    'button',
+  )!;
+  expect(createButton).not.toHaveClass('ant-btn-loading');
+
+  fireEvent.click(createButton);
+
+  expect(navigateTo).toHaveBeenCalledWith('/dashboard/new/', { assign: true });
+  await waitFor(() => {
+    expect(createButton).toHaveClass('ant-btn-loading');
+  });
 });
 
 test('renders an "Import Dashboard" tooltip', async () => {
