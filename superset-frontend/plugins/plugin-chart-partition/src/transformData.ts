@@ -16,7 +16,7 @@
  * specific language governing permissions and limitations
  * under the License.
  */
-import { DTTM_ALIAS } from '@superset-ui/core';
+import { DTTM_ALIAS, NULL_STRING } from '@superset-ui/core';
 
 export interface PartitionNode {
   name: unknown;
@@ -38,6 +38,10 @@ interface Options {
 
 const numeric = (value: unknown): number | null =>
   typeof value === 'number' && !Number.isNaN(value) ? value : null;
+
+/** NULL group values keep their identity for grouping but display as NULL_STRING */
+const displayName = (value: unknown): unknown =>
+  value === null || value === undefined ? NULL_STRING : value;
 
 const sortedUnique = (values: unknown[]): unknown[] =>
   Array.from(new Set(values)).sort((a, b) => {
@@ -87,11 +91,12 @@ function nestAggregates(
     const column = groups[level];
     return sortedUnique(rows.map(row => row[column])).map(value => {
       const subset = rows.filter(row => row[column] === value);
+      const name = displayName(value);
       return {
         // deeper levels carry the dim path in the name, like the backend
-        name: level === 0 ? value : [...dims, value],
+        name: level === 0 ? name : [...dims, name],
         val: aggregate(subset, metric, op),
-        children: nest(metric, subset, level + 1, [...dims, value]),
+        children: nest(metric, subset, level + 1, [...dims, name]),
       };
     });
   };
@@ -151,10 +156,11 @@ function nestPointComparison(
       const sinceValue = sinceRows.length
         ? aggregate(sinceRows, metric, 'sum')
         : null;
+      const name = displayName(value);
       return {
-        name: level === 0 ? value : [...dims, value],
+        name: level === 0 ? name : [...dims, name],
         val: groupedCompare(untilValue, sinceValue),
-        children: nest(metric, subset, level + 1, [...dims, value]),
+        children: nest(metric, subset, level + 1, [...dims, name]),
       };
     });
   };
@@ -334,7 +340,7 @@ function nestProcs(
       }
       const name = parts[parts.length - 1];
       children.push({
-        name,
+        name: displayName(name),
         val: series.get(time) ?? null,
         children: nest(metric, level + 1, [...dims, name], time),
       });

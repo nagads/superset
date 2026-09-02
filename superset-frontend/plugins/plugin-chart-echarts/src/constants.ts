@@ -18,7 +18,11 @@
  */
 
 import { t } from '@apache-superset/core/translation';
-import { JsonValue, TimeGranularity } from '@superset-ui/core';
+import {
+  JsonValue,
+  NULL_STRING as CORE_NULL_STRING,
+  TimeGranularity,
+} from '@superset-ui/core';
 import { ReactNode } from 'react';
 import {
   LegendFormData,
@@ -27,8 +31,7 @@ import {
   TitleFormData,
 } from './types';
 
-// eslint-disable-next-line import/prefer-default-export
-export const NULL_STRING = '<NULL>';
+export const NULL_STRING = CORE_NULL_STRING;
 
 export const TIMESERIES_CONSTANTS = {
   gridOffsetRight: 20,

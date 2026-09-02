@@ -16,11 +16,13 @@
  * specific language governing permissions and limitations
  * under the License.
  */
-import { ChartProps } from '@superset-ui/core';
+import { ChartProps, getNumberFormatter } from '@superset-ui/core';
 import { supersetTheme } from '@apache-superset/core/theme';
-import { OpacityEnum } from '../../src/constants';
+import { NULL_STRING, OpacityEnum } from '../../src/constants';
 import { EchartsTreemapChartProps } from '../../src/Treemap/types';
-import transformProps from '../../src/Treemap/transformProps';
+import transformProps, {
+  formatTooltip,
+} from '../../src/Treemap/transformProps';
 
 describe('Treemap transformProps', () => {
   const formData = {
@@ -115,4 +117,18 @@ describe('Treemap transformProps', () => {
       }),
     );
   });
+});
+
+test('formatTooltip keeps NULL_STRING visible in the tree path title', () => {
+  const html = formatTooltip({
+    params: {
+      value: 10,
+      treePathInfo: [
+        { name: 'sum__num', value: 100, dataIndex: 0 },
+        { name: NULL_STRING, value: 10, dataIndex: 1 },
+      ],
+    } as any,
+    numberFormatter: getNumberFormatter(),
+  });
+  expect(html).toContain('&lt;NULL&gt;');
 });
