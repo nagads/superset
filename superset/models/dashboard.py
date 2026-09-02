@@ -66,6 +66,35 @@ metadata = Model.metadata  # pylint: disable=no-member
 logger = logging.getLogger(__name__)
 
 
+def _get_layout_node(
+    position: dict[str, Any], node_id: str, dashboard_id: int | None
+) -> dict[str, Any] | None:
+    """
+    Return the node ``node_id`` from a dashboard layout, or None when the layout
+    does not define it (e.g. a stale reference left in a ``children`` list).
+    """
+    node = position.get(node_id)
+    if not isinstance(node, dict):
+        logger.warning(
+            "Dashboard %s position_json references undefined node %s",
+            dashboard_id,
+            node_id,
+        )
+        return None
+    return node
+
+
+def _resolve_layout_children(
+    position: dict[str, Any], node: dict[str, Any], dashboard_id: int | None
+) -> list[dict[str, Any]]:
+    """Return the defined child nodes of ``node``, skipping unresolved ids."""
+    children = [
+        _get_layout_node(position, child_id, dashboard_id)
+        for child_id in node.get("children") or []
+    ]
+    return [child for child in children if child is not None]
+
+
 def copy_dashboard(_mapper: Mapper, _connection: Connection, target: Dashboard) -> None:
     dashboard_id = app.config["DASHBOARD_TEMPLATE_ID"]
     if dashboard_id is None:
@@ -379,14 +408,9 @@ class Dashboard(CoreDashboard, SoftDeleteMixin, AuditMixinNullable, ImportExport
 
     @property
     def tabs(self) -> dict[str, Any]:
-        if self.position == {}:
+        position = self.position
+        if not position:
             return {}
-
-        def get_node(node_id: str) -> dict[str, Any]:
-            """
-            Helper function for getting a node from the position_data
-            """
-            return self.position[node_id]
 
         def build_tab_tree(
             node: dict[str, Any], children: list[dict[str, Any]]
@@ -395,26 +419,27 @@ class Dashboard(CoreDashboard, SoftDeleteMixin, AuditMixinNullable, ImportExport
             Function for building the tab tree structure and list of all tabs
             """
 
+            node_type = node.get("type")
             new_children: list[dict[str, Any]] = []
             # new children to overwrite parent's children
-            for child_id in node.get("children", []):
-                child = get_node(child_id)
-                if node["type"] == "TABS":
+            for child in _resolve_layout_children(position, node, self.id):
+                if node_type == "TABS":
                     # if TABS add create a new list and append children to it
-                    # new_children.append(child)
                     children.append(child)
                     queue.append((child, new_children))
-                elif node["type"] in ["GRID", "ROOT"]:
+                elif node_type in ["GRID", "ROOT"]:
                     queue.append((child, children))
-                elif node["type"] == "TAB":
+                elif node_type == "TAB":
                     queue.append((child, new_children))
-            if node["type"] == "TAB":
+            if node_type == "TAB":
                 node["children"] = new_children
-                node["title"] = node["meta"]["text"]
+                node["title"] = (node.get("meta") or {}).get("text", "")
                 node["value"] = node["id"]
                 all_tabs[node["id"]] = node["title"]
 
-        root = get_node("ROOT_ID")
+        root = _get_layout_node(position, "ROOT_ID", self.id)
+        if root is None:
+            return {}
         tab_tree: list[dict[str, Any]] = []
         all_tabs: dict[str, str] = {}
         queue: deque[tuple[dict[str, Any], list[dict[str, Any]]]] = deque()
