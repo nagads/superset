@@ -20,6 +20,7 @@ from unittest.mock import patch, PropertyMock
 from flask import current_app
 
 from superset.models.dashboard import Dashboard
+from superset.utils import json
 
 
 def test_dashboard_link_escapes_slug(app_context: None) -> None:
@@ -127,3 +128,91 @@ def test_thumbnail_url_works_outside_request_context(app_context: None) -> None:
         url = dash.thumbnail_url
 
     assert url == "/api/v1/dashboard/7/thumbnail/abc123/"
+
+
+def _tabs_layout(**extra: object) -> str:
+    layout: dict[str, object] = {
+        "DASHBOARD_VERSION_KEY": "v2",
+        "ROOT_ID": {"type": "ROOT", "id": "ROOT_ID", "children": ["GRID_ID"]},
+        "GRID_ID": {
+            "type": "GRID",
+            "id": "GRID_ID",
+            "children": ["TABS-1"],
+            "parents": ["ROOT_ID"],
+        },
+        "TABS-1": {
+            "type": "TABS",
+            "id": "TABS-1",
+            "children": ["TAB-1", "TAB-2"],
+            "parents": ["ROOT_ID", "GRID_ID"],
+            "meta": {},
+        },
+        "TAB-1": {
+            "type": "TAB",
+            "id": "TAB-1",
+            "children": [],
+            "parents": ["ROOT_ID", "GRID_ID", "TABS-1"],
+            "meta": {"text": "First"},
+        },
+    }
+    layout.update(extra)
+    return json.dumps(layout)
+
+
+def test_tabs_resolves_well_formed_layout() -> None:
+    dash = Dashboard()
+    dash.position_json = _tabs_layout(
+        **{
+            "TAB-2": {
+                "type": "TAB",
+                "id": "TAB-2",
+                "children": [],
+                "parents": ["ROOT_ID", "GRID_ID", "TABS-1"],
+                "meta": {"text": "Second"},
+            }
+        }
+    )
+
+    tabs = dash.tabs
+
+    assert tabs["all_tabs"] == {"TAB-1": "First", "TAB-2": "Second"}
+    assert [tab["value"] for tab in tabs["tab_tree"]] == ["TAB-1", "TAB-2"]
+
+
+def test_tabs_skips_children_referencing_undefined_nodes() -> None:
+    """A `children` entry that names a node missing from the layout must be
+    ignored rather than raising KeyError, otherwise the dashboard can never
+    be updated again through the API."""
+    dash = Dashboard()
+    dash.position_json = _tabs_layout()
+
+    tabs = dash.tabs
+
+    assert tabs["all_tabs"] == {"TAB-1": "First"}
+    assert [tab["value"] for tab in tabs["tab_tree"]] == ["TAB-1"]
+
+
+def test_tabs_tolerates_tab_without_meta_text() -> None:
+    dash = Dashboard()
+    dash.position_json = _tabs_layout(
+        **{"TAB-2": {"type": "TAB", "id": "TAB-2", "children": []}}
+    )
+
+    tabs = dash.tabs
+
+    assert tabs["all_tabs"] == {"TAB-1": "First", "TAB-2": ""}
+
+
+def test_tabs_returns_empty_for_layout_without_root() -> None:
+    dash = Dashboard()
+    dash.position_json = json.dumps({"foo": 1})
+
+    assert dash.tabs == {}
+
+
+def test_tabs_returns_empty_for_empty_layout() -> None:
+    dash = Dashboard()
+    dash.position_json = None
+    assert dash.tabs == {}
+    dash.position_json = "{}"
+    assert dash.tabs == {}
