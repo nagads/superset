@@ -23,6 +23,7 @@ import {
   CategoricalColorNamespace,
   getNumberFormatter,
   AxisType,
+  formatNullableValue,
   getColumnLabel,
   getMetricLabel,
   NumberFormatter,
@@ -31,14 +32,17 @@ import {
 import { EchartsBubbleChartProps, EchartsBubbleFormData } from './types';
 import { DEFAULT_FORM_DATA, MINIMUM_BUBBLE_SIZE } from './constants';
 import { defaultGrid } from '../defaults';
-import { getLegendProps, getMinAndMaxFromBounds } from '../utils/series';
+import {
+  getLegendProps,
+  getMinAndMaxFromBounds,
+  sanitizeHtml,
+} from '../utils/series';
 import { resolveLegendLayout } from '../utils/legendLayout';
 import { Refs } from '../types';
 import { parseAxisBound } from '../utils/controls';
 import { getDefaultTooltip } from '../utils/tooltip';
 import { getPadding } from '../Timeseries/transformers';
 import { convertInteger } from '../utils/convertInteger';
-import { NULL_STRING } from '../constants';
 
 const isIterable = (obj: any): obj is Iterable<any> =>
   obj != null && typeof obj[Symbol.iterator] === 'function';
@@ -82,9 +86,12 @@ export function formatTooltip(
   yAxisFormatter: NumberFormatter,
   tooltipSizeFormatter: NumberFormatter,
 ) {
-  const title = params.data[4]
-    ? `${params.data[4]} (${params.data[3]})`
-    : params.data[3];
+  const entityName = formatNullableValue(params.data[3]);
+  const title = sanitizeHtml(
+    params.data[4] != null
+      ? `${formatNullableValue(params.data[4])} (${entityName})`
+      : entityName,
+  );
 
   return tooltipHtml(
     [
@@ -150,7 +157,7 @@ export default function transformProps(chartProps: EchartsBubbleChartProps) {
 
   data.forEach(datum => {
     const dataName = seriesLabel ? datum[seriesLabel] : datum[entityLabel];
-    const name = dataName ? String(dataName) : NULL_STRING;
+    const name = formatNullableValue(dataName);
     const bubbleSeriesValue = seriesLabel ? datum[seriesLabel] : null;
 
     series.push({

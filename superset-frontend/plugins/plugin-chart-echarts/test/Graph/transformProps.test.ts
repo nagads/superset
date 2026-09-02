@@ -21,6 +21,7 @@ import { supersetTheme } from '@apache-superset/core/theme';
 import transformProps from '../../src/Graph/transformProps';
 import { DEFAULT_GRAPH_SERIES_OPTION } from '../../src/Graph/constants';
 import { EchartsGraphChartProps } from '../../src/Graph/types';
+import { NULL_STRING } from '../../src/constants';
 
 const formData: SqlaFormData = {
   colorScheme: 'bnbColors',
@@ -169,6 +170,46 @@ describe('EchartsGraph transformProps', () => {
     );
   });
 
+  test('should label NULL categories with NULL_STRING', () => {
+    const chartProps = new ChartProps({
+      formData: {
+        ...formData,
+        sourceCategory: 'source_category_column',
+        targetCategory: 'target_category_column',
+      },
+      width: 800,
+      height: 600,
+      queriesData: [
+        {
+          colnames: [
+            'source_column',
+            'target_column',
+            'source_category_column',
+            'target_category_column',
+            'count',
+          ],
+          data: [
+            {
+              source_column: 'source_value',
+              target_column: 'target_value',
+              source_category_column: null,
+              target_category_column: 'category_value',
+              count: 6,
+            },
+          ],
+        },
+      ],
+      theme: supersetTheme,
+    });
+    const result = transformProps(chartProps as EchartsGraphChartProps);
+    expect(result.echartOptions).toEqual(
+      expect.objectContaining({
+        legend: expect.objectContaining({
+          data: [NULL_STRING, 'category_value'],
+        }),
+      }),
+    );
+  });
   test('should transform chart props for viz with category and falsy normalization', () => {
     const formData: SqlaFormData = {
       colorScheme: 'bnbColors',

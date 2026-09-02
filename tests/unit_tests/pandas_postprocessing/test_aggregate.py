@@ -14,6 +14,8 @@
 # KIND, either express or implied.  See the License for the
 # specific language governing permissions and limitations
 # under the License.
+from pandas import DataFrame
+
 from superset.utils.pandas_postprocessing import aggregate
 from tests.unit_tests.fixtures.dataframes import categories_df
 from tests.unit_tests.pandas_postprocessing.utils import series_to_list
@@ -66,3 +68,22 @@ def test_aggregate_count_includes_nulls():
     df = aggregate(df=categories_df, groupby=["constant"], aggregates=aggregates)
     # idx_nulls has 101 rows total; np.ma.count returns all 101 (NaN included)
     assert series_to_list(df["null_count"])[0] == 101
+
+
+def test_aggregate_keeps_null_groups():
+    """NULL dimension values must be kept as their own group (dropna=False)."""
+    df = DataFrame(
+        {
+            "category": ["alpha", "alpha", None, None, "beta"],
+            "value": [10, 20, 12, 22, 15],
+        }
+    )
+    result = aggregate(
+        df=df,
+        groupby=["category"],
+        aggregates={"value sum": {"column": "value", "operator": "sum"}},
+    )
+    assert len(result) == 3
+    null_row = result[result["category"].isna()]
+    assert len(null_row) == 1
+    assert null_row["value sum"].iloc[0] == 34

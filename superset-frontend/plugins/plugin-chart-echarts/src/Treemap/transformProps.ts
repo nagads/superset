@@ -38,7 +38,11 @@ import {
   TreemapSeriesCallbackDataParams,
   TreemapTransformedProps,
 } from './types';
-import { formatSeriesName, getColtypesMapping } from '../utils/series';
+import {
+  formatSeriesName,
+  getColtypesMapping,
+  sanitizeHtml,
+} from '../utils/series';
 import {
   COLOR_SATURATION,
   BORDER_WIDTH,
@@ -101,7 +105,7 @@ export function formatTooltip({
   if (formattedPercent) {
     row.push(formattedPercent);
   }
-  return tooltipHtml([row], treePath.join(' ▸ '));
+  return tooltipHtml([row], treePath.map(sanitizeHtml).join(' ▸ '));
 }
 
 export default function transformProps(

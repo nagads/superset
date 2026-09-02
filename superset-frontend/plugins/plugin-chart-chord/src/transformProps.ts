@@ -19,12 +19,13 @@
 import {
   ChartProps,
   ensureIsArray,
+  formatNullableValue,
   getColumnLabel,
   getMetricLabel,
 } from '@superset-ui/core';
 
 interface ChordData {
-  nodes: unknown[];
+  nodes: string[];
   matrix: unknown[][];
 }
 
@@ -42,16 +43,21 @@ function buildChordData(
 ): ChordData {
   const nodes = Array.from(
     new Set(
-      records.flatMap(record => [record[sourceLabel], record[targetLabel]]),
+      records.flatMap(record => [
+        formatNullableValue(record[sourceLabel]),
+        formatNullableValue(record[targetLabel]),
+      ]),
     ),
   );
-  const values = new Map<unknown, Map<unknown, unknown>>();
+  const values = new Map<string, Map<string, unknown>>();
   records.forEach(record => {
-    const source = record[sourceLabel];
+    const source = formatNullableValue(record[sourceLabel]);
     if (!values.has(source)) {
       values.set(source, new Map());
     }
-    values.get(source)!.set(record[targetLabel], record[metricLabel]);
+    values
+      .get(source)!
+      .set(formatNullableValue(record[targetLabel]), record[metricLabel]);
   });
   return {
     nodes,
