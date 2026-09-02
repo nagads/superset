@@ -1473,6 +1473,102 @@ def test_query_context_modified_novel_values_still_tampered(
     assert query_context_modified(query_context)
 
 
+def test_query_context_modified_scalar_column_control(
+    mocker: MockerFixture,
+) -> None:
+    """
+    A chart storing a single-value column control as a bare string (``heatmap_v2``
+    stores its "Group by" that way) sends that scalar in ``form_data``; it must
+    compare as one value, not as its individual characters.
+    """
+    query_context = mocker.MagicMock()
+    query_context.slice_.id = 42
+    query_context.slice_.query_context = json.dumps(
+        {"queries": [{"columns": ["division"], "metrics": ["count"]}]}
+    )
+    query_context.slice_.params_dict = {
+        "viz_type": "heatmap_v2",
+        "groupby": "division",
+        "x_axis": "state",
+        "metric": "count",
+    }
+
+    query_context.form_data = {
+        "slice_id": 42,
+        "groupby": "division",
+        "x_axis": "state",
+        "metric": "count",
+    }
+    query_context.queries = [
+        QueryObject(columns=["division", "state"], metrics=["count"])
+    ]
+    assert not query_context_modified(query_context)
+
+
+def test_query_context_modified_scalar_column_control_tampered(
+    mocker: MockerFixture,
+) -> None:
+    """
+    Normalizing scalar column controls does not authorize a column the chart
+    does not store.
+    """
+    query_context = mocker.MagicMock()
+    query_context.slice_.id = 42
+    query_context.slice_.query_context = None
+    query_context.slice_.params_dict = {
+        "viz_type": "heatmap_v2",
+        "groupby": "division",
+        "metric": "count",
+    }
+
+    query_context.form_data = {
+        "slice_id": 42,
+        "groupby": "salary",
+        "metric": "count",
+    }
+    query_context.queries = [QueryObject(columns=["salary"], metrics=["count"])]
+    assert query_context_modified(query_context)
+
+
+def test_query_context_modified_scalar_column_in_query_object(
+    mocker: MockerFixture,
+) -> None:
+    """
+    A scalar column value carried on the query object itself is compared as a
+    single value too.
+    """
+    query_context = mocker.MagicMock()
+    query_context.slice_.id = 42
+    query_context.slice_.query_context = None
+    query_context.slice_.params_dict = {
+        "groupby": "division",
+        "metric": "count",
+    }
+
+    query_context.form_data = {"slice_id": 42}
+    query_context.queries = [SimpleNamespace(columns="division", metrics=["count"])]
+    assert not query_context_modified(query_context)
+
+
+def test_query_context_modified_scalar_column_in_stored_query_context(
+    mocker: MockerFixture,
+) -> None:
+    """
+    A scalar column stored in the chart's saved ``query_context`` authorizes
+    that whole value rather than its characters.
+    """
+    query_context = mocker.MagicMock()
+    query_context.slice_.id = 42
+    query_context.slice_.query_context = json.dumps(
+        {"queries": [{"groupby": "division", "metrics": ["count"]}]}
+    )
+    query_context.slice_.params_dict = {"metric": "count"}
+
+    query_context.form_data = {"slice_id": 42}
+    query_context.queries = [QueryObject(columns=["division"], metrics=["count"])]
+    assert not query_context_modified(query_context)
+
+
 def _native_filter_ctx(
     mocker: MockerFixture,
     queries: list[Any],
