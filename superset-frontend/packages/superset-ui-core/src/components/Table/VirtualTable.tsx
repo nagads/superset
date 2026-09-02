@@ -24,7 +24,7 @@ import {
 } from 'antd/es/table';
 import classNames from 'classnames';
 import { useResizeDetector } from 'react-resize-detector';
-import { useRef, useState, useCallback, type UIEvent } from 'react';
+import { useRef, useState, useCallback, useEffect, type UIEvent } from 'react';
 import {
   Grid,
   type CellComponentProps,
@@ -133,6 +133,7 @@ const VirtualTable = <RecordType extends object>(
 ) => {
   const {
     columns,
+    dataSource,
     pagination,
     onChange,
     height,
@@ -146,6 +147,14 @@ const VirtualTable = <RecordType extends object>(
   }, []);
   const { ref } = useResizeDetector({ onResize });
   const theme = useTheme();
+  const gridRef = useRef<GridImperativeAPI>(null);
+  /*
+   * The virtualized body owns its own vertical scrollbar, which the antd header
+   * above it does not have. Its width has to be excluded from the space the
+   * columns are laid out in, otherwise the body scrolls horizontally while the
+   * header does not and the two drift apart.
+   */
+  const [scrollbarWidth, setScrollbarWidth] = useState(0);
 
   // If a column definition has no width, react-window will use this as the default column width
   const DEFAULT_COL_WIDTH = theme?.sizeUnit * 37 || 150;
@@ -157,9 +166,11 @@ const VirtualTable = <RecordType extends object>(
     }
   });
 
+  const availableWidth = Math.max(tableWidth - scrollbarWidth, 0);
+
   let totalWidth = 0;
   const defaultWidth = Math.max(
-    Math.floor((tableWidth - staticColWidthTotal) / widthColumnCount),
+    Math.floor((availableWidth - staticColWidthTotal) / widthColumnCount),
     50,
   );
 
@@ -169,6 +180,10 @@ const VirtualTable = <RecordType extends object>(
       if (!column.width) {
         modifiedColumn.width = defaultWidth;
       }
+      if (typeof column.title === 'string' && !column.onHeaderCell) {
+        const { title } = column;
+        modifiedColumn.onHeaderCell = () => ({ title });
+      }
       totalWidth += modifiedColumn.width as number;
       return modifiedColumn;
     }) ?? [];
@@ -177,13 +192,13 @@ const VirtualTable = <RecordType extends object>(
    * There are cases where a user could set the width of each column and the total width is less than width of
    * the table.  In this case we will stretch the last column to use the extra space
    */
-  if (totalWidth < tableWidth) {
+  if (totalWidth < availableWidth) {
     const lastColumn = mergedColumns[mergedColumns.length - 1];
-    lastColumn.width =
-      (lastColumn.width as number) + Math.floor(tableWidth - totalWidth);
+    const extraWidth = Math.floor(availableWidth - totalWidth);
+    lastColumn.width = (lastColumn.width as number) + extraWidth;
+    totalWidth += extraWidth;
   }
 
-  const gridRef = useRef<GridImperativeAPI>(null);
   const [connectObject] = useState<any>(() => {
     const obj = {};
     Object.defineProperty(obj, 'scrollLeft', {
@@ -198,6 +213,24 @@ const VirtualTable = <RecordType extends object>(
 
     return obj;
   });
+
+  useEffect(() => {
+    const element = gridRef.current?.element;
+    if (!element) {
+      return undefined;
+    }
+    const measure = () => {
+      const width = element.offsetWidth - element.clientWidth;
+      setScrollbarWidth(previous => (previous === width ? previous : width));
+    };
+    measure();
+    if (typeof ResizeObserver === 'undefined') {
+      return undefined;
+    }
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [dataSource, height, size, tableWidth]);
 
   // No manual cache-reset is needed here (react-window v2 has no
   // `resetAfterIndices`-style API): `columnWidth` below is a fresh inline
@@ -288,7 +321,13 @@ const VirtualTable = <RecordType extends object>(
           body: renderVirtualList,
         }}
         pagination={pagination ? modifiedPagination : false}
-        scroll={scroll}
+        /*
+         * The header is a plain antd table and only lines up with the
+         * virtualized body when its width is the exact sum of the column
+         * widths - a viewport-relative or percentage `x` makes antd stretch or
+         * shrink the header cells independently of the body.
+         */
+        scroll={{ ...scroll, x: totalWidth || scroll?.x }}
         columns={mergedColumns}
       />
     </div>
