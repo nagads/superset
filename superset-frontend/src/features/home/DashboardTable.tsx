@@ -89,6 +89,7 @@ function DashboardTable({
   );
 
   const [editModal, setEditModal] = useState<Dashboard>();
+  const [creatingDashboard, setCreatingDashboard] = useState(false);
   const [activeTab, setActiveTab] = useState(defaultTab);
   const [preparingExport, setPreparingExport] = useState<boolean>(false);
   const [loaded, setLoaded] = useState<boolean>(false);
@@ -202,7 +203,10 @@ function DashboardTable({
             ),
             name: t('Dashboard'),
             buttonStyle: 'secondary',
+            loading: creatingDashboard,
             onClick: () => {
+              if (creatingDashboard) return;
+              setCreatingDashboard(true);
               navigateTo('/dashboard/new/', { assign: true });
             },
           },

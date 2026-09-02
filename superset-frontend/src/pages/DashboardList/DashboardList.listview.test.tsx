@@ -400,3 +400,28 @@ test('exits bulk select on button toggle', async () => {
     expect(screen.queryByTestId('bulk-select-copy')).not.toBeInTheDocument();
   });
 });
+
+test('shows loading state on the create dashboard button while navigating', async () => {
+  const assignMock = jest.fn();
+  const locationSpy = jest.spyOn(window, 'location', 'get').mockReturnValue({
+    ...window.location,
+    assign: assignMock,
+  } as Location);
+
+  renderDashboardList(mockUser);
+
+  await waitFor(() => {
+    expect(screen.getByTestId('listview-table')).toBeInTheDocument();
+  });
+
+  const createButton = screen.getByRole('button', { name: /dashboard$/i });
+  expect(createButton).not.toHaveClass('ant-btn-loading');
+
+  await userEvent.click(createButton);
+  await userEvent.click(createButton);
+
+  expect(assignMock).toHaveBeenCalledTimes(1);
+  expect(assignMock).toHaveBeenCalledWith('/dashboard/new/');
+  expect(createButton).toHaveClass('ant-btn-loading');
+  locationSpy.mockRestore();
+});
