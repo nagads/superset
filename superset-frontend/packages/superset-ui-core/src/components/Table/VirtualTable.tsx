@@ -181,7 +181,17 @@ const VirtualTable = <RecordType extends object>(
     const lastColumn = mergedColumns[mergedColumns.length - 1];
     lastColumn.width =
       (lastColumn.width as number) + Math.floor(tableWidth - totalWidth);
+    totalWidth = tableWidth;
   }
+
+  /*
+   * The header is rendered by antd as a separate fixed-layout table whose width is
+   * `scroll.x`, while the body is a react-window grid whose content width is the sum
+   * of the column widths.  Any mismatch between the two (e.g. a viewport-relative
+   * `scroll.x`) causes the header columns to be stretched or squeezed relative to
+   * the body cells, so pin the header width to the grid's content width.
+   */
+  const mergedScroll = { ...scroll, x: totalWidth };
 
   const gridRef = useRef<GridImperativeAPI>(null);
   const [connectObject] = useState<any>(() => {
@@ -288,7 +298,7 @@ const VirtualTable = <RecordType extends object>(
           body: renderVirtualList,
         }}
         pagination={pagination ? modifiedPagination : false}
-        scroll={scroll}
+        scroll={mergedScroll}
         columns={mergedColumns}
       />
     </div>
